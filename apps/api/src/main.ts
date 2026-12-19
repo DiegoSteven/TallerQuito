@@ -21,6 +21,9 @@ function origenesPermitidos(): string[] {
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  // La API está detrás de Caddy: sin esto, todas las visitas parecen venir de la misma IP (la de Caddy)
+  // y el límite de intentos de login (5/min) se compartiría entre todos, en vez de ser por persona.
+  (app.getHttpAdapter().getInstance() as express.Express).set('trust proxy', 1);
 
   // Las fotos de la landing llegan en base64 (ya reducidas en el navegador).
   app.use(json({ limit: '12mb' }));
@@ -45,17 +48,21 @@ async function bootstrap() {
   app.useGlobalFilters(new PrismaErroresFilter());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
 
-  const config = new DocumentBuilder()
-    .setTitle('MECÁNICA AUTOMOTRIZ Sánchez — API')
-    .setDescription('Fase 1: órdenes de trabajo, clientes, vehículos, catálogo, recordatorios y landing.')
-    .setVersion('0.1.0')
-    .addBearerAuth()
-    .build();
-  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config));
+  // Documentación interactiva solo en desarrollo: en producción no se publica el mapa de la API.
+  const produccion = process.env.NODE_ENV === 'production';
+  if (!produccion) {
+    const config = new DocumentBuilder()
+      .setTitle('MECÁNICA AUTOMOTRIZ Sánchez — API')
+      .setDescription('Fase 1: órdenes de trabajo, clientes, vehículos, catálogo, recordatorios y landing.')
+      .setVersion('0.1.0')
+      .addBearerAuth()
+      .build();
+    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config));
+  }
 
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port);
-  Logger.log(`API escuchando en :${port} · documentación en /api/docs`, 'Bootstrap');
+  Logger.log(`API escuchando en :${port}${produccion ? '' : ' · documentación en /api/docs'}`, 'Bootstrap');
 }
 
 void bootstrap();
