@@ -31,3 +31,7 @@ infra/pc-taller/llave_respaldos.pub
 # Excels del taller y reportes de importación: tienen datos personales de clientes (no van al repo)
 *.xlsx
 !apps/**/plantilla*.xlsx
+
+# PDFs con órdenes escaneadas y guías del taller: tienen datos de clientes (no van al repo)
+/Ordenes pdf consolidado.pdf
+/Guia Bodega - Tecnicentro Sanchez.pdf
