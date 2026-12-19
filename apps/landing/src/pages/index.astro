@@ -69,14 +69,14 @@ const jsonLd = {
       content="Mantenimiento preventivo, diagnóstico por escáner, frenos y mecánica integral con historial digital garantizado en Cumbayá, Quito."
     />
     <meta name="theme-color" content="#C8102E" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <!-- Tema antes de pintar (sin parpadeo): lo elegido por la persona o, si no, el del sistema -->
+    <!-- Tema antes de pintar (sin parpadeo): siempre claro, salvo que la persona haya elegido oscuro -->
     <script is:inline>
       (function () {
         try {
           var t = localStorage.getItem('tema');
-          if (t !== 'claro' && t !== 'oscuro') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+          if (t !== 'oscuro') t = 'claro';
           document.documentElement.dataset.tema = t;
         } catch (e) {}
       })();
