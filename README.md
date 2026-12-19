@@ -1,6 +1,6 @@
-# MECÁNICA AUTOMOTRIZSánchez — Órdenes de trabajo e historial (Fase 1)
+# MECÁNICA AUTOMOTRIZ Sánchez — Órdenes de trabajo e historial (Fase 1)
 
-Sistema del taller **MECÁNICA AUTOMOTRIZSánchez** (Cumbayá, Quito):
+Sistema del taller **MECÁNICA AUTOMOTRIZ Sánchez** (Cumbayá, Quito):
 
 - **Orden de trabajo digital**, igual al talonario en papel: recepción del vehículo (checklist SÍ/NO de 24 ítems, combustible, golpes marcados sobre el dibujo del carro), repuestos y mano de obra, y los 4 hitos (llegada, pedido y llegada de repuestos, entrega).
 - **PDF para imprimir y firmar** (cliente y jefe de taller), en una hoja A4, con la cláusula de autorización. Lo que aún no se llenó sale en blanco para completar a mano.
