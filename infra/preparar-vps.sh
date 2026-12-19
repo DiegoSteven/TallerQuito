@@ -42,6 +42,8 @@ cat > /etc/docker/daemon.json <<'EOF'
 { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
 EOF
 systemctl restart docker
+# Que Docker arranque con el sistema: tras un reinicio o corte, los contenedores (restart: unless-stopped) vuelven solos.
+systemctl enable docker containerd
 
 echo "▶ Usuario deploy"
 id deploy >/dev/null 2>&1 || useradd --create-home --shell /bin/bash deploy
