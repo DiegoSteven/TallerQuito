@@ -16,11 +16,12 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
-import { formatoNumeroOrden, validarChecklist, validarMarcas } from '@taller/shared';
+import { BODEGA_ACTIVA, formatoNumeroOrden, validarChecklist, validarMarcas } from '@taller/shared';
 import type { Response } from 'express';
 import { Roles, UsuarioActual, UsuarioSesion } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { logoParaPdf } from '../landing/logo';
+import { BodegaService } from '../bodega/bodega.service';
 import { generarPdfOrden } from './orden-pdf';
 import { ActualizarOrdenDto, CrearOrdenDto, ItemOrdenDto, ListarOrdenesDto } from './ordenes.dto';
 
@@ -28,7 +29,10 @@ const INCLUIR_DETALLE = {
   vehiculo: { include: { cliente: true } },
   /** Quién trajo el carro en esta orden (puede no ser el dueño actual del vehículo). */
   cliente: true,
-  items: { include: { tipoServicio: true }, orderBy: { id: 'asc' } },
+  items: {
+    include: { tipoServicio: true, producto: { select: { id: true, nombre: true, codigo: true, unidad: true, stock: true } } },
+    orderBy: { id: 'asc' },
+  },
   mecanico: { select: { id: true, nombre: true } },
   creadoPor: { select: { id: true, nombre: true } },
 } satisfies Prisma.OrdenTrabajoInclude;
@@ -45,7 +49,20 @@ const aFecha = (s?: string | null) => (s === undefined ? undefined : s === null 
 
 @Injectable()
 export class OrdenesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly bodega: BodegaService,
+  ) {}
+
+  /** Repuestos solo con tipo REPUESTO pueden venir de bodega. */
+  private validarItems(items: ItemOrdenDto[]) {
+    if (!BODEGA_ACTIVA && items.some((i) => i.productoId)) {
+      throw new BadRequestException('La bodega todavía no está activa: escriba el repuesto a mano');
+    }
+    if (items.some((i) => i.productoId && i.tipo !== 'REPUESTO')) {
+      throw new BadRequestException('Solo los repuestos pueden venir de bodega');
+    }
+  }
 
   /** Valida lo que viene de la recepción (checklist y golpes) con las reglas compartidas. */
   private validarRecepcion(dto: Pick<CrearOrdenDto, 'recepcion' | 'danios'>) {
@@ -107,6 +124,7 @@ export class OrdenesService {
     await this.validarKm(dto.vehiculoId, dto.kilometraje, dto.forzarKm);
 
     const items = dto.items ?? [];
+    this.validarItems(items);
     if (dto.entregada && items.length === 0) {
       throw new BadRequestException('Una orden entregada debe tener al menos un trabajo o repuesto');
     }
@@ -114,6 +132,7 @@ export class OrdenesService {
     const fecha = dto.fecha ?? hoyEcuador(fechaLlegada);
 
     return this.prisma.$transaction(async (tx) => {
+      const itemsConCosto = await this.bodega.prepararItemsOrden(tx, items);
       const orden = await tx.ordenTrabajo.create({
         data: {
           vehiculoId: dto.vehiculoId,
@@ -134,12 +153,12 @@ export class OrdenesService {
           recepcion: dto.recepcion,
           carroceria: dto.carroceria,
           danios: dto.danios as unknown as Prisma.InputJsonValue,
-          items: { create: items },
+          items: { create: itemsConCosto },
         },
-        include: INCLUIR_DETALLE,
       });
+      await this.bodega.aplicarOrden(tx, orden, [], items, usuario.id);
       await this.actualizarKmVehiculo(tx, dto.vehiculoId);
-      return orden;
+      return tx.ordenTrabajo.findUniqueOrThrow({ where: { id: orden.id }, include: INCLUIR_DETALLE });
     });
   }
 
@@ -162,7 +181,10 @@ export class OrdenesService {
     this.validarRecepcion(dto);
     if (dto.kilometraje !== undefined) await this.validarKm(actual.vehiculoId, dto.kilometraje, dto.forzarKm, id);
 
+    if (dto.items) this.validarItems(dto.items);
+
     return this.prisma.$transaction(async (tx) => {
+      const itemsConCosto = dto.items ? await this.bodega.prepararItemsOrden(tx, dto.items, actual.items) : undefined;
       if (dto.items) await tx.ordenItem.deleteMany({ where: { ordenId: id } });
       const orden = await tx.ordenTrabajo.update({
         where: { id },
@@ -180,12 +202,13 @@ export class OrdenesService {
           recepcion: dto.recepcion,
           carroceria: dto.carroceria,
           danios: dto.danios as unknown as Prisma.InputJsonValue | undefined,
-          ...(dto.items ? { items: { create: dto.items }, total: totalItems(dto.items) } : {}),
+          ...(dto.items && itemsConCosto ? { items: { create: itemsConCosto }, total: totalItems(dto.items) } : {}),
         },
-        include: INCLUIR_DETALLE,
       });
+      // Solo la diferencia de repuestos de bodega mueve stock (p. ej. de 2 a 3 galones: sale 1).
+      if (dto.items) await this.bodega.aplicarOrden(tx, orden, actual.items, dto.items, usuario.id);
       if (dto.kilometraje !== undefined) await this.actualizarKmVehiculo(tx, actual.vehiculoId);
-      return orden;
+      return tx.ordenTrabajo.findUniqueOrThrow({ where: { id }, include: INCLUIR_DETALLE });
     });
   }
 
@@ -209,10 +232,13 @@ export class OrdenesService {
     return this.prisma.ordenTrabajo.update({ where: { id }, data: { estado: 'ABIERTA' }, include: INCLUIR_DETALLE });
   }
 
-  async anular(id: number) {
+  async anular(id: number, usuarioId?: number) {
     const o = await this.obtener(id);
+    if (o.estado === 'ANULADA') throw new BadRequestException('La orden ya está anulada');
     return this.prisma.$transaction(async (tx) => {
       const anulada = await tx.ordenTrabajo.update({ where: { id }, data: { estado: 'ANULADA' } });
+      // Los repuestos de bodega de una orden anulada vuelven a la estantería.
+      await this.bodega.aplicarOrden(tx, o, o.items, [], usuarioId);
       await this.actualizarKmVehiculo(tx, o.vehiculoId);
       return anulada;
     });
@@ -266,8 +292,8 @@ class OrdenesController {
   /** Las órdenes no se borran: se anulan, para no perder historial. */
   @Roles('DUENO')
   @Post(':id/anular')
-  anular(@Param('id', ParseIntPipe) id: number) {
-    return this.ordenes.anular(id);
+  anular(@Param('id', ParseIntPipe) id: number, @UsuarioActual() u: UsuarioSesion) {
+    return this.ordenes.anular(id, u.id);
   }
 
   /** Orden de trabajo en PDF, para imprimir y que firmen el cliente y el jefe de taller. */
@@ -283,5 +309,7 @@ class OrdenesController {
   }
 }
 
-@Module({ controllers: [OrdenesController], providers: [OrdenesService] })
+// BodegaService va como proveedor directo (no se importa BodegaModule) para no publicar las rutas de
+// bodega mientras está apagada. Sin repuestos de bodega en la orden, no toca el stock.
+@Module({ controllers: [OrdenesController], providers: [OrdenesService, BodegaService] })
 export class OrdenesModule {}

@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { Icono } from '../components/Iconos';
+import { BODEGA_ACTIVA } from '@taller/shared';
+import { cantidad, ESTADOS_STOCK, type Producto } from '../tipos';
 import { TablaRecordatorios, type FilaRecordatorio } from './Recordatorios';
 import { ListaOrdenes, useOrdenes } from './Ordenes';
 
@@ -41,6 +43,13 @@ export function Inicio() {
   const recordatorios = useQuery({
     queryKey: ['recordatorios'],
     queryFn: () => api<FilaRecordatorio[]>('/recordatorios'),
+  });
+
+  // Bodega: solo aparece si hay algo que comprar (mientras el taller no use la bodega, no estorba).
+  const comprar = useQuery({
+    queryKey: ['bodega', '', 'BAJO', 1],
+    queryFn: () => api<{ total: number; datos: Producto[] }>('/bodega/productos?estado=BAJO&porPagina=8'),
+    enabled: BODEGA_ACTIVA,
   });
 
   const leToca = recordatorios.data?.filter((r) => r.recordatorio.estado === 'LE_TOCA').length ?? 0;
@@ -232,6 +241,39 @@ export function Inicio() {
           </div>
         )}
       </section>
+
+      {!!comprar.data?.total && (
+        <section className="card overflow-hidden">
+          <div className="card-head">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
+                <Icono nombre="bodega" className="h-[18px] w-[18px]" />
+              </span>
+              <div>
+                <h2 className="card-title">Comprar pronto</h2>
+                <p className="text-xs text-slate-500">{comprar.data.total} repuesto(s) de bodega en el mínimo, agotados o en negativo.</p>
+              </div>
+            </div>
+            <Link to="/bodega" className="btn btn-borde btn-sm">
+              Ver bodega
+              <Icono nombre="flecha" className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {comprar.data.datos.map((p) => (
+              <li key={p.id}>
+                <Link to={`/bodega/${p.id}`} className="flex items-center justify-between gap-3 px-5 py-2.5 hover:bg-slate-50">
+                  <span className="min-w-0 truncate font-semibold text-tinta">{p.nombre}</span>
+                  <span className="flex shrink-0 items-center gap-2 text-sm text-slate-500">
+                    quedan <b className={Number(p.stock) < 0 ? 'text-red-700' : 'text-tinta'}>{cantidad(p.stock)}</b> / mín. {cantidad(p.stockMinimo)}
+                    <span className={`chip ${ESTADOS_STOCK[p.estadoStock].clase}`}>{ESTADOS_STOCK[p.estadoStock].texto}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

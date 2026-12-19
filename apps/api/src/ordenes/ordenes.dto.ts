@@ -23,6 +23,8 @@ import { BusquedaDto } from '../common/paginacion.dto';
 export class ItemOrdenDto {
   /** Tipo de servicio del catálogo. Es lo que permite buscar y calcular recordatorios. */
   @IsOptional() @IsInt() tipoServicioId?: number;
+  /** Repuesto de bodega: mueve stock. Sin él, el repuesto es escrito a mano (como siempre) y no toca la bodega. */
+  @IsOptional() @IsInt() productoId?: number | null;
   @IsEnum(TipoItem) tipo: TipoItem;
   @IsString() @MinLength(1) descripcion: string;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) cantidad: number;

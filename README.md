@@ -99,6 +99,21 @@ docker compose exec api node prisma/importar-clientes.js /tmp/balance.xlsx --apl
 
 > El Excel y el reporte tienen datos personales: están en `.gitignore` y no se suben al repo.
 
+## Bodega (repuestos)
+
+- **Transición**: en la orden, un repuesto puede **escribirse a mano** (como siempre, no toca la bodega) o **agregarse de bodega**
+  (rellena nombre y precio, y descuenta stock). Nada obliga a usar bodega todavía.
+- El stock se descuenta **al guardar la orden**; al editarla se mueve solo la diferencia y al anularla vuelve todo. Se permite
+  quedar en negativo (aviso en rojo) porque a veces se usa el repuesto antes de registrar la factura.
+- **Compras**: proveedor + N° de factura + costo. Suman stock y recalculan el **costo promedio ponderado**. Cada ítem de orden
+  guarda el costo de ese momento, así la ganancia de órdenes viejas no cambia.
+- **Kardex**: cada entrada/salida queda registrada (Bodega → clic en el repuesto).
+- **Inventario físico**: es borrador hasta que el dueño lo aplica; cada diferencia queda como AJUSTE.
+  **Carga inicial**: crear los repuestos, empezar un inventario, escribir lo que hay y aplicarlo.
+- Costos, márgenes y valor de bodega **solo los ve el dueño** (la API los quita para los demás). Recepción registra compras y
+  ve sus costos; el mecánico solo consulta el stock.
+- El dueño ve en Bodega los **repuestos que se siguen escribiendo a mano** más usados, con un botón para crearlos.
+
 ## Producción
 
 ```
@@ -191,7 +206,8 @@ sudo bash infra/servidor-respaldos.sh "<llave pública de la PC del taller>"   #
 ## Pendiente según el cronograma
 
 - [x] Orden de trabajo digital (recepción, carrocería, repuestos/mano de obra, entrega) y PDF para firmar
-- [ ] Pantallas: vehículos, clientes, estadísticas, catálogo, usuarios
-- [ ] Importación desde Excel (vista previa + confirmación)
+- [x] Pantallas: vehículos, clientes, estadísticas, catálogo, usuarios
+- [x] Importación de clientes y vehículos desde Excel (vista previa + confirmación; acepta la hoja "Clientes y vehículos" del Excel de verificación)
 - [ ] Landing: confirmar horario, fotos reales y dominio; despliegue en Cloudflare Pages
+- [x] Bodega: stock, compras, kardex, inventario físico y aviso "Comprar pronto" (conviviendo con repuestos a mano)
 - [x] CI/CD: imágenes en ghcr.io y despliegue automático al VPS (falta activarlo con el servidor)

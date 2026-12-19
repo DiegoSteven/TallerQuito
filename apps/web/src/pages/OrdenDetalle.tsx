@@ -39,6 +39,11 @@ function TablaItems({ items, vacio, hecho }: { items: ItemOrden[]; vacio: string
             <td className="w-10 py-2 text-center font-display text-xs font-bold text-slate-500">{Number(i.cantidad)}</td>
             <td className="py-2">
               {i.descripcion}
+              {i.producto && (
+                <Link to={`/bodega/${i.producto.id}`} className="chip ml-1.5 bg-slate-100 text-slate-600 hover:text-marca" title="Repuesto descontado de bodega">
+                  de bodega
+                </Link>
+              )}
               {i.tipoServicio &&
                 ((intervalo) => {
                   const texto = textoProximo(proximoCambio(intervalo, hecho));

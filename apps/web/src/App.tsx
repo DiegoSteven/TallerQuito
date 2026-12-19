@@ -5,7 +5,6 @@ import { Login } from './pages/Login';
 import { Inicio } from './pages/Inicio';
 import { FichaVehiculo } from './pages/FichaVehiculo';
 import { Recordatorios } from './pages/Recordatorios';
-import { Pendiente } from './pages/Pendiente';
 import { OrdenForm } from './pages/OrdenForm';
 import { OrdenDetalle } from './pages/OrdenDetalle';
 import { Ordenes } from './pages/Ordenes';
@@ -15,6 +14,13 @@ import { Clientes } from './pages/Clientes';
 import { Vehiculos } from './pages/Vehiculos';
 import { Catalogo } from './pages/Catalogo';
 import { MiCuenta } from './pages/MiCuenta';
+import { Bodega } from './pages/Bodega';
+import { Estadisticas } from './pages/Estadisticas';
+import { Importar } from './pages/Importar';
+import { ProductoFicha } from './pages/ProductoFicha';
+import { Compras } from './pages/Compras';
+import { Inventario } from './pages/Inventario';
+import { BODEGA_ACTIVA } from '@taller/shared';
 
 export function App() {
   const { usuario } = useAuth();
@@ -38,15 +44,23 @@ export function App() {
         <Route path="ordenes/nueva" element={<OrdenForm />} />
         <Route path="ordenes/:id" element={<OrdenDetalle />} />
         <Route path="ordenes/:id/editar" element={<OrdenForm key="editar" />} />
-        {/* Pantallas del cronograma que se construyen en las siguientes semanas */}
         <Route path="vehiculos" element={<Vehiculos />} />
         <Route path="clientes" element={<Clientes />} />
-        <Route path="estadisticas" element={<Pendiente titulo="Estadísticas" />} />
+        <Route path="estadisticas" element={usuario.rol === 'DUENO' ? <Estadisticas /> : <Navigate to="/" replace />} />
         <Route path="catalogo" element={usuario.rol === 'DUENO' ? <Catalogo /> : <Navigate to="/" replace />} />
         <Route path="usuarios" element={usuario.rol === 'DUENO' ? <Usuarios /> : <Navigate to="/" replace />} />
         <Route path="mi-cuenta" element={<MiCuenta />} />
-        <Route path="importar" element={<Pendiente titulo="Importar desde Excel" />} />
+        <Route path="importar" element={usuario.rol === 'DUENO' ? <Importar /> : <Navigate to="/" replace />} />
         <Route path="landing" element={<MantenimientoLanding />} />
+        {/* Bodega apagada hasta integrarla (BODEGA_ACTIVA en packages/shared/src/bodega.ts) */}
+        {BODEGA_ACTIVA && (
+          <>
+            <Route path="bodega" element={<Bodega />} />
+            <Route path="bodega/compras" element={usuario.rol !== 'MECANICO' ? <Compras /> : <Navigate to="/bodega" replace />} />
+            <Route path="bodega/inventario" element={usuario.rol !== 'MECANICO' ? <Inventario /> : <Navigate to="/bodega" replace />} />
+            <Route path="bodega/:id" element={<ProductoFicha />} />
+          </>
+        )}
         <Route path="login" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

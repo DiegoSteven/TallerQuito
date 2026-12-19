@@ -7,3 +7,6 @@ export * from './dibujos';
 export * from './landing';
 
 export * from './importacion';
+
+export * from './bodega';
+export * from './cartera';

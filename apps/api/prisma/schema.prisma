@@ -39,6 +39,9 @@ model Usuario {
 
   ordenesComoMecanico OrdenTrabajo[] @relation("Mecanico")
   ordenesCreadas      OrdenTrabajo[] @relation("CreadoPor")
+  compras             Compra[]
+  movimientos         MovimientoInventario[]
+  conteos             ConteoInventario[]
 
   @@map("usuarios")
 }
@@ -141,6 +144,7 @@ model OrdenTrabajo {
   mecanico  Usuario?    @relation("Mecanico", fields: [mecanicoId], references: [id])
   creadoPor Usuario?    @relation("CreadoPor", fields: [creadoPorId], references: [id])
   items     OrdenItem[]
+  movimientos MovimientoInventario[]
 
   @@index([vehiculoId, fecha])
   @@index([clienteId])
@@ -161,11 +165,170 @@ model OrdenItem {
   intervaloKm    Int?
   intervaloMeses Int?
 
+  /// Repuesto de bodega (mueve stock). Null = escrito a mano, como siempre (no mueve stock).
+  productoId     Int?
+  /// Costo promedio del producto al momento de usarlo (para la ganancia; solo lo ve el dueño).
+  costoUnitario  Decimal? @db.Decimal(10, 2)
+
   orden        OrdenTrabajo  @relation(fields: [ordenId], references: [id], onDelete: Cascade)
   tipoServicio TipoServicio? @relation(fields: [tipoServicioId], references: [id])
+  producto     Producto?     @relation(fields: [productoId], references: [id])
 
   @@index([tipoServicioId])
+  @@index([productoId])
   @@map("orden_items")
+}
+
+// ───────────────────────────── Bodega ─────────────────────────────
+
+enum TipoMovimiento {
+  COMPRA
+  ANULA_COMPRA
+  ORDEN
+  DEVOLUCION_ORDEN
+  AJUSTE
+}
+
+enum EstadoConteo {
+  BORRADOR
+  APLICADO
+}
+
+/// Repuesto que se guarda en bodega.
+model Producto {
+  id            Int      @id @default(autoincrement())
+  /// Código interno o del fabricante (opcional).
+  codigo        String?  @unique
+  nombre        String
+  marca         String?
+  categoria     String?
+  unidad        String   @default("unidad")
+  precioVenta   Decimal  @default(0) @db.Decimal(10, 2)
+  /// Costo promedio ponderado (se recalcula con cada compra).
+  costoPromedio Decimal  @default(0) @db.Decimal(10, 2)
+  /// Existencias. Puede quedar en negativo si se usa antes de registrar la compra.
+  stock         Decimal  @default(0) @db.Decimal(10, 2)
+  stockMinimo   Decimal  @default(0) @db.Decimal(10, 2)
+  ubicacion     String?
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  itemsOrden   OrdenItem[]
+  itemsCompra  CompraItem[]
+  movimientos  MovimientoInventario[]
+  itemsConteo  ConteoItem[]
+
+  @@index([nombre(ops: raw("gin_trgm_ops"))], type: Gin, map: "productos_nombre_trgm_idx")
+  @@map("productos")
+}
+
+model Proveedor {
+  id            Int      @id @default(autoincrement())
+  nombre        String   @unique
+  ruc           String?
+  telefono      String?
+  notas         String?
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  compras Compra[]
+
+  @@map("proveedores")
+}
+
+/// Compra a un proveedor: suma stock y recalcula el costo promedio.
+model Compra {
+  id            Int      @id @default(autoincrement())
+  proveedorId   Int
+  numeroFactura String?
+  fecha         DateTime @db.Date
+  total         Decimal  @default(0) @db.Decimal(10, 2)
+  notas         String?
+  anulada       Boolean  @default(false)
+  usuarioId     Int?
+  creadoEn      DateTime @default(now())
+
+  proveedor   Proveedor              @relation(fields: [proveedorId], references: [id])
+  usuario     Usuario?               @relation(fields: [usuarioId], references: [id])
+  items       CompraItem[]
+  movimientos MovimientoInventario[]
+
+  @@index([fecha])
+  @@map("compras")
+}
+
+model CompraItem {
+  id            Int     @id @default(autoincrement())
+  compraId      Int
+  productoId    Int
+  cantidad      Decimal @db.Decimal(10, 2)
+  costoUnitario Decimal @db.Decimal(10, 2)
+
+  compra   Compra   @relation(fields: [compraId], references: [id], onDelete: Cascade)
+  producto Producto @relation(fields: [productoId], references: [id])
+
+  @@index([productoId])
+  @@map("compra_items")
+}
+
+/// Kardex: cada entrada o salida de bodega. `cantidad` con signo (+ entra, − sale).
+model MovimientoInventario {
+  id              Int            @id @default(autoincrement())
+  productoId      Int
+  tipo            TipoMovimiento
+  cantidad        Decimal        @db.Decimal(10, 2)
+  costoUnitario   Decimal?       @db.Decimal(10, 2)
+  stockResultante Decimal        @db.Decimal(10, 2)
+  ordenId         Int?
+  compraId        Int?
+  conteoId        Int?
+  usuarioId       Int?
+  nota            String?
+  creadoEn        DateTime       @default(now())
+
+  producto Producto          @relation(fields: [productoId], references: [id])
+  orden    OrdenTrabajo?     @relation(fields: [ordenId], references: [id])
+  compra   Compra?           @relation(fields: [compraId], references: [id])
+  conteo   ConteoInventario? @relation(fields: [conteoId], references: [id])
+  usuario  Usuario?          @relation(fields: [usuarioId], references: [id])
+
+  @@index([productoId, creadoEn])
+  @@index([ordenId])
+  @@map("movimientos_inventario")
+}
+
+/// Inventario físico: borrador hasta que el dueño lo aplica (crea un AJUSTE por cada diferencia).
+model ConteoInventario {
+  id         Int          @id @default(autoincrement())
+  fecha      DateTime     @default(now())
+  estado     EstadoConteo @default(BORRADOR)
+  nota       String?
+  usuarioId  Int?
+  aplicadoEn DateTime?
+  creadoEn   DateTime     @default(now())
+
+  usuario     Usuario?               @relation(fields: [usuarioId], references: [id])
+  items       ConteoItem[]
+  movimientos MovimientoInventario[]
+
+  @@map("conteos_inventario")
+}
+
+model ConteoItem {
+  id           Int      @id @default(autoincrement())
+  conteoId     Int
+  productoId   Int
+  /// Stock que decía el sistema al guardar el conteo.
+  stockSistema Decimal  @db.Decimal(10, 2)
+  /// Lo que se contó en la estantería (null = todavía no se cuenta).
+  contado      Decimal? @db.Decimal(10, 2)
+
+  conteo   ConteoInventario @relation(fields: [conteoId], references: [id], onDelete: Cascade)
+  producto Producto         @relation(fields: [productoId], references: [id])
+
+  @@unique([conteoId, productoId])
+  @@map("conteo_items")
 }
 
 /// Contenido editable de la landing pública (banners, servicios, contacto). Una sola fila: clave "principal".

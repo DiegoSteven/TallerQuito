@@ -35,7 +35,10 @@ export type NombreIcono =
   | 'candado'
   | 'usuario'
   | 'imagen'
-  | 'calendario';
+  | 'calendario'
+  | 'bodega'
+  | 'compras'
+  | 'inventario';
 
 const TRAZOS: Record<NombreIcono, ReactNode> = {
   inicio: (
@@ -217,6 +220,27 @@ const TRAZOS: Record<NombreIcono, ReactNode> = {
       <rect x="3" y="3" width="18" height="18" rx="2" />
       <circle cx="8.5" cy="8.5" r="1.5" />
       <polyline points="21 15 16 10 5 21" />
+    </>
+  ),
+  bodega: (
+    <>
+      <path d="M21 8 12 3 3 8v13h18V8z" />
+      <path d="M7 21v-8h10v8" />
+      <line x1="7" y1="17" x2="17" y2="17" />
+    </>
+  ),
+  compras: (
+    <>
+      <circle cx="9" cy="20" r="1.5" />
+      <circle cx="18" cy="20" r="1.5" />
+      <path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6" />
+    </>
+  ),
+  inventario: (
+    <>
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M9 3v2h6V3" />
+      <polyline points="9 13 11 15 15 11" />
     </>
   ),
   calendario: (

@@ -1,13 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { normalizarPlaca, proximoCambio, type Carroceria, type ChecklistRecepcion, type MarcaDanio, type TipoDanio } from '@taller/shared';
+import { BODEGA_ACTIVA, normalizarPlaca, proximoCambio, type Carroceria, type ChecklistRecepcion, type MarcaDanio, type TipoDanio } from '@taller/shared';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
+import { BuscarProducto } from '../components/BuscarProducto';
 import { Icono } from '../components/Iconos';
 import { Checklist, Combustible, DiagramaCarroceria } from '../components/Recepcion';
 import {
   abrirPdf,
   aInputFechaHora,
+  cantidad as verCantidad,
   deInputFechaHora,
   dinero,
   textoProximo,
@@ -16,6 +18,7 @@ import {
   type Cliente,
   type ItemOrden,
   type Orden,
+  type Producto,
   type TipoItem,
   type TipoServicio,
   type Vehiculo,
@@ -57,6 +60,8 @@ interface FilaItem {
   /** Próximo cambio de este trabajo (vacío = el del catálogo). */
   intervaloKm: string;
   intervaloMeses: string;
+  /** Repuesto de bodega (mueve stock). Null = escrito a mano: no toca la bodega. */
+  producto: { id: number; nombre: string; unidad: string; stock: number } | null;
 }
 let contador = 0;
 const filaNueva = (tipo: TipoItem, i?: ItemOrden): FilaItem => ({
@@ -68,8 +73,20 @@ const filaNueva = (tipo: TipoItem, i?: ItemOrden): FilaItem => ({
   precioUnitario: i ? String(Number(i.precioUnitario)) : '',
   intervaloKm: i?.intervaloKm ? String(i.intervaloKm) : '',
   intervaloMeses: i?.intervaloMeses ? String(i.intervaloMeses) : '',
+  producto: i?.producto ? { id: i.producto.id, nombre: i.producto.nombre, unidad: i.producto.unidad, stock: Number(i.producto.stock) } : null,
+});
+const filaDeBodega = (p: Producto): FilaItem => ({
+  ...filaNueva('REPUESTO'),
+  descripcion: p.nombre,
+  precioUnitario: Number(p.precioVenta) ? String(Number(p.precioVenta)) : '',
+  producto: { id: p.id, nombre: p.nombre, unidad: p.unidad, stock: Number(p.stock) },
 });
 const valorFila = (f: FilaItem) => (Number(f.cantidad) || 0) * (Number(f.precioUnitario) || 0);
+const cantidadesPorProducto = (items: ItemOrden[]) => {
+  const m = new Map<number, number>();
+  for (const i of items) if (i.productoId) m.set(i.productoId, (m.get(i.productoId) ?? 0) + Number(i.cantidad));
+  return m;
+};
 
 // ─── Piezas de interfaz ───
 function Tarjeta({ titulo, children, extra }: { titulo: string; children: ReactNode; extra?: ReactNode }) {
@@ -126,6 +143,8 @@ export function OrdenForm() {
   const [danios, setDanios] = useState<MarcaDanio[]>([]);
   const [tipoDanio, setTipoDanio] = useState<TipoDanio>('GOLPE');
   const [filas, setFilas] = useState<FilaItem[]>([]);
+  /** Lo que esta orden ya tenía sacado de bodega (al editar, eso se "devuelve" antes de calcular lo que queda). */
+  const [enOrden, setEnOrden] = useState<Map<number, number>>(new Map());
 
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -160,6 +179,7 @@ export function OrdenForm() {
         setCarroceria(o.carroceria ?? 'AUTO');
         setDanios(o.danios ?? []);
         setFilas(o.items.map((i) => filaNueva(i.tipo, i)));
+        setEnOrden(cantidadesPorProducto(o.items));
       }, (e: Error) => setError(e.message));
     } else if (params.get('vehiculo')) {
       api<{ vehiculo: Vehiculo }>(`/vehiculos/${params.get('vehiculo')}/historial`).then((h) => elegirVehiculo(h.vehiculo));
@@ -256,6 +276,7 @@ export function OrdenForm() {
           .filter((f) => f.descripcion.trim())
           .map((f) => ({
             tipo: f.tipo,
+            productoId: f.producto?.id ?? null,
             descripcion: f.descripcion.trim(),
             cantidad: Number(f.cantidad),
             precioUnitario: Number(f.precioUnitario) || 0,
@@ -334,6 +355,36 @@ export function OrdenForm() {
             usar catálogo
           </button>
         )}
+      </div>
+    );
+  };
+
+  /** Cuánto quedaría en bodega de un producto si se guarda la orden así (suma todas las filas de ese producto). */
+  const quedaria = (productoId: number, stock: number) => {
+    const usadas = filas.filter((x) => x.producto?.id === productoId).reduce((s, x) => s + (Number(x.cantidad) || 0), 0);
+    return stock + (enOrden.get(productoId) ?? 0) - usadas;
+  };
+
+  const filaBodega = (f: FilaItem) => {
+    const p = f.producto!;
+    const queda = quedaria(p.id, p.stock);
+    return (
+      <div className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-3 py-2 text-sm md:text-xs ${queda < 0 ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-900'}`}>
+        <Icono nombre="bodega" className="h-4 w-4 shrink-0" />
+        <span className="font-bold">De bodega:</span>
+        <span>{p.nombre}</span>
+        <span>
+          · al guardar quedan <b>{verCantidad(queda)}</b> {p.unidad}
+        </span>
+        {queda < 0 && <span className="font-bold">· no alcanza el stock: registre la compra</span>}
+        <button
+          type="button"
+          className="underline opacity-70 hover:opacity-100 md:ml-auto"
+          title="El repuesto queda escrito a mano y no descuenta de bodega"
+          onClick={() => cambiarFila(f.clave, { producto: null })}
+        >
+          no descontar de bodega
+        </button>
       </div>
     );
   };
@@ -426,15 +477,23 @@ export function OrdenForm() {
                 </button>
               </div>
             </div>
+            {f.producto && filaBodega(f)}
             {f.tipoServicioId && filaProximo(f)}
           </div>
         ))}
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <button type="button" className="btn btn-borde btn-sm w-full sm:w-auto" onClick={() => setFilas([...filas, filaNueva(tipo)])}>
-          <Icono nombre="mas" className="h-3.5 w-3.5" />
-          Agregar {tipo === 'REPUESTO' ? 'repuesto' : 'trabajo'}
-        </button>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <button type="button" className="btn btn-borde btn-sm w-full sm:w-auto" onClick={() => setFilas([...filas, filaNueva(tipo)])}>
+            <Icono nombre="mas" className="h-3.5 w-3.5" />
+            {tipo === 'REPUESTO' ? (BODEGA_ACTIVA ? 'Escribir repuesto' : 'Agregar repuesto') : 'Agregar trabajo'}
+          </button>
+          {BODEGA_ACTIVA && tipo === 'REPUESTO' && (
+            <div className="w-full sm:w-72">
+              <BuscarProducto placeholder="Agregar de bodega…" onElegir={(p) => setFilas([...filas, filaDeBodega(p)])} />
+            </div>
+          )}
+        </div>
         <span className="text-sm text-slate-500">
           Subtotal <b className="font-display text-tinta">{dinero(suma(lista))}</b>
         </span>

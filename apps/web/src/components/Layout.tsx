@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ROL_ETIQUETA, type LandingConfig } from '@taller/shared';
+import { BODEGA_ACTIVA, ROL_ETIQUETA, type LandingConfig } from '@taller/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { Icono, type NombreIcono } from './Iconos';
@@ -12,9 +12,11 @@ interface ItemMenu {
   texto: string;
   fin?: boolean;
   soloDueno?: boolean;
+  /** Los mecánicos solo consultan el stock. */
+  ocultarMecanico?: boolean;
 }
 
-const GRUPOS: { titulo: string; items: ItemMenu[] }[] = [
+const GRUPOS: { titulo: string; oculto?: boolean; items: ItemMenu[] }[] = [
   {
     titulo: 'Operación',
     items: [
@@ -23,6 +25,15 @@ const GRUPOS: { titulo: string; items: ItemMenu[] }[] = [
       { to: '/recordatorios', icono: 'recordatorios', texto: 'Recordatorios' },
       { to: '/vehiculos', icono: 'vehiculo', texto: 'Vehículos' },
       { to: '/clientes', icono: 'clientes', texto: 'Clientes' },
+    ],
+  },
+  {
+    titulo: 'Bodega',
+    oculto: !BODEGA_ACTIVA,
+    items: [
+      { to: '/bodega', icono: 'bodega', texto: 'Repuestos', fin: true },
+      { to: '/bodega/compras', icono: 'compras', texto: 'Compras', ocultarMecanico: true },
+      { to: '/bodega/inventario', icono: 'inventario', texto: 'Inventario físico', ocultarMecanico: true },
     ],
   },
   {
@@ -55,6 +66,10 @@ function tituloDeRuta(ruta: string): string {
   if (ruta.startsWith('/mi-cuenta')) return 'Mi cuenta';
   if (ruta.startsWith('/importar')) return 'Importar desde Excel';
   if (ruta.startsWith('/landing')) return 'Mantenimiento web';
+  if (ruta.startsWith('/bodega/compras')) return 'Compras a proveedores';
+  if (ruta.startsWith('/bodega/inventario')) return 'Inventario físico';
+  if (ruta.startsWith('/bodega/')) return 'Repuesto';
+  if (ruta.startsWith('/bodega')) return 'Bodega';
   return 'Sistema del taller';
 }
 
@@ -158,8 +173,10 @@ export function Layout() {
         </div>
 
         <nav className="relative flex-1 overflow-y-auto px-3 py-4">
-          {GRUPOS.map((grupo) => {
-            const items = grupo.items.filter((m) => !m.soloDueno || usuario?.rol === 'DUENO');
+          {GRUPOS.filter((g) => !g.oculto).map((grupo) => {
+            const items = grupo.items.filter(
+              (m) => (!m.soloDueno || usuario?.rol === 'DUENO') && (!m.ocultarMecanico || usuario?.rol !== 'MECANICO'),
+            );
             if (!items.length) return null;
             return (
               <div key={grupo.titulo} className="mb-5">

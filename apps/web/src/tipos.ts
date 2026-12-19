@@ -32,6 +32,8 @@ export type EstadoOrden = 'ABIERTA' | 'CERRADA' | 'ANULADA';
 export interface ItemOrden {
   id?: number;
   tipoServicioId?: number | null;
+  /** Repuesto de bodega (mueve stock). Null = escrito a mano. */
+  productoId?: number | null;
   tipo: TipoItem;
   descripcion: string;
   cantidad: number | string;
@@ -40,6 +42,9 @@ export interface ItemOrden {
   intervaloKm?: number | null;
   intervaloMeses?: number | null;
   tipoServicio?: { id: number; nombre: string; intervaloKm: number | null; intervaloMeses: number | null } | null;
+  producto?: { id: number; nombre: string; codigo: string | null; unidad: string; stock: string } | null;
+  /** Solo lo recibe el dueño. */
+  costoUnitario?: string | null;
 }
 
 export interface Orden {
@@ -127,3 +132,44 @@ export const ESTADOS_ORDEN: Record<EstadoOrden, { texto: string; clase: string }
   CERRADA: { texto: 'Entregada', clase: 'bg-green-100 text-green-700' },
   ANULADA: { texto: 'Anulada', clase: 'bg-gray-200 text-gray-600' },
 };
+
+// ───────── Bodega ─────────
+export type EstadoStock = 'NEGATIVO' | 'AGOTADO' | 'BAJO' | 'OK';
+
+export interface Producto {
+  id: number;
+  codigo: string | null;
+  nombre: string;
+  marca: string | null;
+  categoria: string | null;
+  unidad: string;
+  precioVenta: string;
+  stock: string;
+  stockMinimo: string;
+  ubicacion: string | null;
+  activo: boolean;
+  estadoStock: EstadoStock;
+  /** Solo los recibe el dueño. */
+  costoPromedio?: string;
+  margen?: number | null;
+  valorStock?: number;
+}
+
+export interface Proveedor {
+  id: number;
+  nombre: string;
+  ruc: string | null;
+  telefono: string | null;
+  notas: string | null;
+}
+
+export const ESTADOS_STOCK: Record<EstadoStock, { texto: string; clase: string }> = {
+  NEGATIVO: { texto: 'En negativo', clase: 'bg-red-100 text-red-800' },
+  AGOTADO: { texto: 'Agotado', clase: 'bg-orange-100 text-orange-800' },
+  BAJO: { texto: 'Comprar pronto', clase: 'bg-amber-100 text-amber-800' },
+  OK: { texto: 'Con stock', clase: 'bg-emerald-100 text-emerald-800' },
+};
+
+/** Cantidad sin ceros de más: "2.00" → "2", "1.50" → "1.5". */
+export const cantidad = (n: number | string | null | undefined) =>
+  n == null ? '—' : Number(n).toLocaleString('es-EC', { maximumFractionDigits: 2 });
