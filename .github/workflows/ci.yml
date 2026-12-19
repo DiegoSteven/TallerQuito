@@ -40,7 +40,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
-      - run: psql "$DATABASE_URL" -c "CREATE EXTENSION IF NOT EXISTS pg_trgm"
+      # psql no entiende "?schema=public" (es de Prisma): se le pasa la URL sin la parte de la consulta
+      - run: psql "${DATABASE_URL%%\?*}" -c "CREATE EXTENSION IF NOT EXISTS pg_trgm"
       - name: Migraciones (las mismas que aplicará producción)
         run: pnpm --filter @taller/api exec prisma migrate deploy
       - run: pnpm --filter @taller/shared build
