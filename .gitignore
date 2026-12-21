@@ -35,3 +35,7 @@ infra/pc-taller/llave_respaldos.pub
 # PDFs con órdenes escaneadas y guías del taller: tienen datos de clientes (no van al repo)
 /Ordenes pdf consolidado.pdf
 /Guia Bodega - Tecnicentro Sanchez.pdf
+
+# Credencial del Google Drive de los respaldos (en el VPS: ~/taller/rclone/)
+/rclone/
+apps/api/fotos-ordenes/

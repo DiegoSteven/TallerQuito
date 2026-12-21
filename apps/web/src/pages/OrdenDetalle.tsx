@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { FirmarEnPantalla, VerFirma } from '../components/FirmaCliente';
+import { FotosOrden } from '../components/FotosOrden';
 import { Icono } from '../components/Iconos';
 import { Checklist, Combustible, DiagramaCarroceria } from '../components/Recepcion';
 import { abrirPdf, dinero, ESTADOS_ORDEN, fechaHora, formatoNumero, km, textoProximo, type ItemOrden, type Orden } from '../tipos';
@@ -296,6 +297,10 @@ export function OrdenDetalle() {
 
       <Bloque titulo="Estado de la carrocería">
         <DiagramaCarroceria carroceria={o.carroceria ?? 'AUTO'} marcas={o.danios ?? []} />
+      </Bloque>
+
+      <Bloque titulo={`Fotos del vehículo${o.fotos.length ? ` · ${o.fotos.length}` : ''}`}>
+        <FotosOrden orden={o} editable={o.estado !== 'ANULADA'} />
       </Bloque>
 
       <div className="grid gap-4 lg:grid-cols-2">

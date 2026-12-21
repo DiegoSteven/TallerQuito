@@ -47,6 +47,8 @@ services:
     volumes:
       # Fotos subidas desde "Mantenimiento web": sobreviven a reconstruir la imagen
       - uploads:/app/uploads
+      # Fotos de los vehículos en las órdenes: privadas (solo con sesión), no se publican como las de la landing
+      - fotos_ordenes:/app/fotos-ordenes
     networks: [interna]
 
   caddy:
@@ -84,16 +86,22 @@ services:
       PGHOST: postgres
       BACKUP_CRON: ${BACKUP_CRON:-0 */6 * * *}
       TZ: ${TZ:-America/Guayaquil}
+      # Credencial del Google Drive del taller (la crea infra/configurar-drive.sh; no va al repo)
+      RCLONE_CONFIG: /config/rclone/rclone.conf
     volumes:
-      # En el VPS: /srv/respaldos/datos, la carpeta que la PC del taller descarga por SFTP (solo lectura).
+      # En el VPS: /srv/respaldos/datos
       - ${BACKUP_DIR:-./backups}:/backups
+      - ./rclone:/config/rclone
       # Fotos de la landing (solo lectura): se copian a backups/fotos
       - uploads:/uploads:ro
+      # Fotos de las órdenes (solo lectura): van directo al Drive, sin otra copia en este mismo disco
+      - fotos_ordenes:/fotos-ordenes:ro
     networks: [interna]
 
 volumes:
   pgdata:
   uploads:
+  fotos_ordenes:
   caddy_data:
   caddy_config:
 

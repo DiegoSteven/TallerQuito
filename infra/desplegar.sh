@@ -24,6 +24,8 @@ echo "▶ 2/4 Descargando imágenes $TAG"
 docker compose pull api caddy backup
 
 echo "▶ 3/4 Levantando (las migraciones de la base se aplican solas al arrancar la API)"
+# Carpeta de la credencial del Drive: si la creara Docker quedaría de root y configurar-drive.sh no podría escribirla.
+install -m 700 -d rclone
 docker compose up -d --remove-orphans
 
 echo "▶ 4/4 Verificando"
@@ -45,5 +47,11 @@ fi
 
 if [ -n "$anterior" ] && [ "$anterior" != "$TAG" ]; then echo "$anterior" > .version-anterior; fi
 echo "$TAG" > .version-actual
+# Versiones viejas: se quedan solo la actual y la anterior (para volver atrás). Sin esto, cada despliegue
+# deja cientos de MB de imágenes con nombre que `image prune` no borra, y el disco se llena poco a poco.
+docker images --format '{{.Repository}}:{{.Tag}}' \
+  | grep -E '/tallerquito-(api|web|backup):sha-' \
+  | grep -v -e ":$TAG$" ${anterior:+-e ":$anterior$"} \
+  | xargs -r docker rmi > /dev/null 2>&1 || true
 docker image prune -f > /dev/null
 echo "✔ Versión $TAG en línea."

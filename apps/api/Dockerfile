@@ -27,7 +27,7 @@ RUN apk add --no-cache openssl tini
 ENV NODE_ENV=production PORT=3000
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
-RUN mkdir -p /app/uploads && chown node:node /app/uploads
+RUN mkdir -p /app/uploads /app/fotos-ordenes && chown node:node /app/uploads /app/fotos-ordenes
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s \

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Respaldo de la base de datos (cada 6 h por cron, y antes de cada despliegue).
 #   Local:  /backups/{diarios,semanales,mensuales}
-#   Copia externa: la PC del taller los descarga por SFTP (solo lectura) 3 veces al día
-#   (infra/pc-taller/). No se usa ningún servicio en la nube.
+#   Copia externa: Google Drive del taller (carpeta "Respaldos Taller Sanchez"), en cada respaldo.
+#   Se activa con infra/configurar-drive.sh. Sin configurar, solo queda la copia local.
 # Retención: 28 recientes (≈ 7 días a 4 por día) · 4 semanales (domingo) · 12 mensuales (día 1).
 # Uso: backup.sh [etiqueta]   p. ej.  backup.sh antes-de-desplegar
 set -euo pipefail
@@ -44,6 +44,23 @@ if [ -d /uploads ]; then
   mkdir -p "$DIR/fotos"
   cp -au /uploads/. "$DIR/fotos/"
   echo "[backup] Fotos copiadas: $(find "$DIR/fotos" -type f | wc -l) archivo(s)"
+fi
+
+# ─── Copia al Google Drive del taller ───
+# Si el VPS se pierde, la información sigue en el Drive. rclone solo ve lo que él mismo subió (permiso drive.file),
+# no el resto del Drive. "copy" nunca borra en el Drive lo que se borre aquí; los diarios de más de 60 días
+# se mandan a la papelera del Drive para no llenarlo (semanales y mensuales se guardan siempre).
+DRIVE="drive:${DRIVE_CARPETA:-Respaldos Taller Sanchez}"
+if rclone listremotes 2>/dev/null | grep -qx 'drive:'; then
+  if rclone copy "$DIR" "$DRIVE" --include '/diarios/**' --include '/semanales/**' --include '/mensuales/**' --include '/fotos/**' --transfers 2 \
+    && { [ ! -d /fotos-ordenes ] || rclone copy /fotos-ordenes "$DRIVE/fotos-ordenes" --transfers 4; } \
+    && rclone delete "$DRIVE/diarios" --min-age 60d; then
+    echo "[backup] Copiado al Google Drive del taller ✔"
+  else
+    echo "[backup] ⚠ No se pudo copiar al Google Drive (la copia local sí quedó). Revise: docker compose logs backup"
+  fi
+else
+  echo "[backup] (Google Drive sin configurar: ejecute infra/configurar-drive.sh)"
 fi
 
 echo "[backup] Listo. Respaldos guardados: $(find "$DIR" -name '*.dump' | wc -l) · ocupan $(du -sh "$DIR" | cut -f1)"

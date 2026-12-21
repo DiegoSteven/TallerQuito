@@ -24,6 +24,7 @@ import { Roles, UsuarioActual, UsuarioSesion } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { logoParaPdf } from '../landing/logo';
 import { BodegaService } from '../bodega/bodega.service';
+import { FotosOrdenController, FotosOrdenService } from './fotos-orden';
 import { generarPdfOrden } from './orden-pdf';
 import { ActualizarOrdenDto, CrearOrdenDto, FirmarOrdenDto, ItemOrdenDto, ListarOrdenesDto } from './ordenes.dto';
 
@@ -44,6 +45,7 @@ const INCLUIR_DETALLE = {
     orderBy: { id: 'desc' },
     take: 1,
   },
+  fotos: { select: { id: true, creadoEn: true, subidaPorId: true, subidaPor: { select: { nombre: true } } }, orderBy: { id: 'asc' } },
 } satisfies Prisma.OrdenTrabajoInclude;
 
 export type OrdenDetalle = Prisma.OrdenTrabajoGetPayload<{ include: typeof INCLUIR_DETALLE }>;
@@ -400,5 +402,5 @@ class OrdenesController {
 
 // BodegaService va como proveedor directo (no se importa BodegaModule) para no publicar las rutas de
 // bodega mientras está apagada. Sin repuestos de bodega en la orden, no toca el stock.
-@Module({ controllers: [OrdenesController], providers: [OrdenesService, BodegaService] })
+@Module({ controllers: [OrdenesController, FotosOrdenController], providers: [OrdenesService, BodegaService, FotosOrdenService] })
 export class OrdenesModule {}

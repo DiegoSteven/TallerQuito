@@ -3,6 +3,7 @@ import { clausulaAutorizacion, LIENZO_FIRMA, svgFirma, trazoFirma, validarFirma,
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { api } from '../api';
 import { km, type Orden } from '../tipos';
+import { FotosOrden } from './FotosOrden';
 import { Modal } from './Modal';
 import { Checklist, Combustible, DiagramaCarroceria } from './Recepcion';
 
@@ -127,6 +128,11 @@ export function FirmarEnPantalla({ orden, onCerrar }: { orden: Orden; onCerrar: 
         <Seccion titulo="Golpes y rayones">
           <DiagramaCarroceria carroceria={o.carroceria ?? 'AUTO'} marcas={o.danios ?? []} />
         </Seccion>
+        {o.fotos.length > 0 && (
+          <Seccion titulo="Fotos">
+            <FotosOrden orden={o} />
+          </Seccion>
+        )}
         <Seccion titulo="Autorización del cliente">
           <div className="space-y-2 rounded-xl bg-slate-50 p-3.5 text-sm leading-relaxed text-slate-700">
             {clausulaAutorizacion(c.nombre, c.cedulaRuc).map((p) => (

@@ -44,6 +44,7 @@ model Usuario {
   conteos             ConteoInventario[]
   firmasTomadas       FirmaOrden[]           @relation("FirmaTomadaPor")
   firmasAnuladas      FirmaOrden[]           @relation("FirmaAnuladaPor")
+  fotosSubidas        FotoOrden[]
 
   @@map("usuarios")
 }
@@ -148,6 +149,7 @@ model OrdenTrabajo {
   items       OrdenItem[]
   movimientos MovimientoInventario[]
   firmas      FirmaOrden[]
+  fotos       FotoOrden[]
 
   @@index([vehiculoId, fecha])
   @@index([clienteId])
@@ -176,6 +178,24 @@ model FirmaOrden {
 
   @@index([ordenId])
   @@map("firmas_orden")
+}
+
+/// Foto del vehículo en la orden. El archivo está en la carpeta privada de fotos (no en la pública de la landing).
+model FotoOrden {
+  id          Int      @id @default(autoincrement())
+  ordenId     Int
+  /// Nombre base del archivo: <archivo>.jpg y <archivo>-min.jpg (miniatura)
+  archivo     String   @unique
+  /// Lo que ocupan las dos versiones en disco
+  bytes       Int
+  creadoEn    DateTime @default(now())
+  subidaPorId Int?
+
+  orden     OrdenTrabajo @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  subidaPor Usuario?     @relation(fields: [subidaPorId], references: [id])
+
+  @@index([ordenId])
+  @@map("fotos_orden")
 }
 
 model OrdenItem {

@@ -72,6 +72,7 @@ export interface Orden {
   actualizadoEn: string;
   /** Firma vigente del cliente en pantalla: ninguna o una. */
   firmas: { id: number; nombre: string; cedulaRuc: string | null; trazos: TrazosFirma; firmadaEn: string; tomadaPor: { nombre: string } | null }[];
+  fotos: { id: number; creadoEn: string; subidaPorId: number | null; subidaPor: { nombre: string } | null }[];
 }
 
 export interface TipoServicio {
