@@ -1,14 +1,28 @@
 #!/usr/bin/env bash
 # Conecta los respaldos con el Google Drive del taller (tecnicentrols79@gmail.com). Se hace una sola vez.
 #
-# 1. En una PC con navegador, instale rclone (PowerShell:  winget install Rclone.Rclone) y ejecute:
-#        rclone authorize "drive" "eyJzY29wZSI6ImRyaXZlLmZpbGUifQ"
-#    Se abre Google: entre con la cuenta del taller y permita el acceso. rclone muestra un texto {"access_token":…}.
-# 2. En el servidor:   cd ~/taller && bash infra/configurar-drive.sh     y pegue ese texto.
+# Usa una llave de aplicación PROPIA del taller (Google Cloud → "ID de cliente de OAuth", tipo App de escritorio):
+# la que trae rclone la comparten miles de personas y Google la bloquea seguido (error 403 rate_limit_exceeded).
+#
+# 1. En una PC con navegador, con rclone (https://rclone.org/downloads/), en PowerShell:
+#        $j = '{"scope":"drive.file","client_id":"ID_DE_CLIENTE","client_secret":"SECRETO_DE_CLIENTE"}'
+#        .\rclone authorize "drive" ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($j)).TrimEnd('=').Replace('+','-').Replace('/','_'))
+#    Entre con la cuenta del taller y permita el acceso. rclone muestra un texto {"access_token":…}.
+# 2. En el servidor:   cd ~/taller && bash infra/configurar-drive.sh
+#    Pegue el ID de cliente, el secreto y ese texto.
 #
 # Permiso "drive.file": rclone solo ve las carpetas que él mismo crea, no el resto del Drive ni los correos.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+read -rp "ID de cliente (termina en .apps.googleusercontent.com): " client_id
+case "$client_id" in
+  *.apps.googleusercontent.com) ;;
+  *) echo "✖ Ese no parece un ID de cliente de Google."; exit 1 ;;
+esac
+read -rsp "Secreto de cliente (no se muestra al escribir): " client_secret
+echo
+[ -n "$client_secret" ] || { echo "✖ Falta el secreto de cliente."; exit 1; }
 
 echo "Pegue el texto que mostró 'rclone authorize' (empieza con {\"access_token\") y presione Enter:"
 read -rs token
@@ -24,6 +38,8 @@ cat > rclone/rclone.conf <<CONF
 [drive]
 type = drive
 scope = drive.file
+client_id = $client_id
+client_secret = $client_secret
 token = $token
 CONF
 chmod 600 rclone/rclone.conf
