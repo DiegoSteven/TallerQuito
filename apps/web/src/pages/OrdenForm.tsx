@@ -8,6 +8,7 @@ import { Icono } from '../components/Iconos';
 import { Checklist, Combustible, DiagramaCarroceria } from '../components/Recepcion';
 import {
   abrirPdf,
+  pestanaParaPdf,
   aInputFechaHora,
   cantidad as verCantidad,
   deInputFechaHora,
@@ -227,7 +228,7 @@ export function OrdenForm() {
     e.preventDefault();
     setError('');
     // La pestaña del PDF se abre ya, en el clic; si no, el navegador la bloquea.
-    const ventana = imprimir ? (ventanaAbierta ?? window.open('', '_blank')) : null;
+    const ventana = imprimir ? (ventanaAbierta ?? pestanaParaPdf()) : null;
     const fallar = (msg: string) => {
       ventana?.close();
       setError(msg);

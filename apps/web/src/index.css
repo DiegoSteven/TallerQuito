@@ -25,6 +25,17 @@
 
   body {
     @apply bg-humo font-sans text-carbon antialiased;
+    /* Nada puede hacer que la pantalla se corra de lado en el celular */
+    overflow-x: clip;
+  }
+
+  /* En celular, iPhone hace zoom al tocar un campo con letra menor a 16px y la pantalla queda agrandada y cortada. */
+  @media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   h1,

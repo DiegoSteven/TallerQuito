@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Recordatorio } from '@taller/shared';
 import { Link, useParams } from 'react-router-dom';
-import { api, token } from '../api';
+import { api } from '../api';
 import { EstadoServicio } from '../components/Estado';
 import { Icono } from '../components/Iconos';
-import { formatoNumero } from '../tipos';
+import { abrirPdf, formatoNumero } from '../tipos';
 
 interface Historial {
   vehiculo: {
@@ -35,12 +35,6 @@ interface Historial {
 
 const km = (n: number) => n.toLocaleString('es-EC');
 const fecha = (s: string) => new Date(s).toLocaleDateString('es-EC', { timeZone: 'UTC' });
-
-async function abrirPdf(id: number) {
-  const res = await fetch(`/api/vehiculos/${id}/historial.pdf`, { headers: { Authorization: `Bearer ${token.get()}` } });
-  const url = URL.createObjectURL(await res.blob());
-  window.open(url, '_blank');
-}
 
 export function FichaVehiculo() {
   const { id } = useParams();
@@ -99,7 +93,7 @@ export function FichaVehiculo() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => abrirPdf(v.id)}
+                onClick={() => abrirPdf(`/vehiculos/${v.id}/historial.pdf`)}
                 className="btn border border-white/25 bg-white/10 text-white hover:bg-white/20"
               >
                 <Icono nombre="documento" className="h-4 w-4" />
