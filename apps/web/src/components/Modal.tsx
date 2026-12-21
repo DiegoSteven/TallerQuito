@@ -34,8 +34,8 @@ export function Modal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-tinta/60 p-4 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true">
-      <form onSubmit={enviar} className={`card my-6 w-full ${ancho} p-6`}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-tinta/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+      <form onSubmit={enviar} className={`card my-6 w-full sm:my-auto ${ancho} p-6`}>
         <h2 className="font-display text-xl font-black text-tinta">{titulo}</h2>
         {subtitulo && <p className="mt-0.5 text-sm text-slate-500">{subtitulo}</p>}
         <div className="mt-5">{children}</div>

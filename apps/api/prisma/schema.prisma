@@ -37,11 +37,13 @@ model Usuario {
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
-  ordenesComoMecanico OrdenTrabajo[] @relation("Mecanico")
-  ordenesCreadas      OrdenTrabajo[] @relation("CreadoPor")
+  ordenesComoMecanico OrdenTrabajo[]         @relation("Mecanico")
+  ordenesCreadas      OrdenTrabajo[]         @relation("CreadoPor")
   compras             Compra[]
   movimientos         MovimientoInventario[]
   conteos             ConteoInventario[]
+  firmasTomadas       FirmaOrden[]           @relation("FirmaTomadaPor")
+  firmasAnuladas      FirmaOrden[]           @relation("FirmaAnuladaPor")
 
   @@map("usuarios")
 }
@@ -129,27 +131,51 @@ model OrdenTrabajo {
 
   // Recepción del vehículo
   /// Nivel de combustible en octavos (0 = vacío, 8 = lleno)
-  combustible Int?
+  combustible   Int?
   /// Checklist SÍ/NO: { "matricula": true, "gata": false, … } (claves en @taller/shared)
-  recepcion   Json?
+  recepcion     Json?
   /// AUTO | CAMIONETA: qué dibujo se usa para marcar golpes
-  carroceria  String?
+  carroceria    String?
   /// Marcas sobre el dibujo: [{ vista, x, y, tipo, nota }]
-  danios      Json?
-  creadoEn      DateTime    @default(now())
-  actualizadoEn DateTime    @updatedAt
+  danios        Json?
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
 
-  vehiculo  Vehiculo    @relation(fields: [vehiculoId], references: [id])
-  cliente   Cliente?    @relation(fields: [clienteId], references: [id])
-  mecanico  Usuario?    @relation("Mecanico", fields: [mecanicoId], references: [id])
-  creadoPor Usuario?    @relation("CreadoPor", fields: [creadoPorId], references: [id])
-  items     OrdenItem[]
+  vehiculo    Vehiculo               @relation(fields: [vehiculoId], references: [id])
+  cliente     Cliente?               @relation(fields: [clienteId], references: [id])
+  mecanico    Usuario?               @relation("Mecanico", fields: [mecanicoId], references: [id])
+  creadoPor   Usuario?               @relation("CreadoPor", fields: [creadoPorId], references: [id])
+  items       OrdenItem[]
   movimientos MovimientoInventario[]
+  firmas      FirmaOrden[]
 
   @@index([vehiculoId, fecha])
   @@index([clienteId])
   @@index([fecha])
   @@map("ordenes_trabajo")
+}
+
+/// Firma del cliente en pantalla, al dejar el vehículo. Mientras esté vigente, la recepción no se puede cambiar.
+/// Si el dueño la anula no se borra: queda registrado quién y cuándo (vigente = anuladaEn null; máximo una por orden).
+model FirmaOrden {
+  id           Int       @id @default(autoincrement())
+  ordenId      Int
+  /// Nombre y cédula de quien firmó, tal como estaban en ese momento.
+  nombre       String
+  cedulaRuc    String?
+  /// Trazos del dedo: [[[x, y], …], …] (ver @taller/shared → firma.ts)
+  trazos       Json
+  firmadaEn    DateTime  @default(now())
+  tomadaPorId  Int?
+  anuladaEn    DateTime?
+  anuladaPorId Int?
+
+  orden      OrdenTrabajo @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  tomadaPor  Usuario?     @relation("FirmaTomadaPor", fields: [tomadaPorId], references: [id])
+  anuladaPor Usuario?     @relation("FirmaAnuladaPor", fields: [anuladaPorId], references: [id])
+
+  @@index([ordenId])
+  @@map("firmas_orden")
 }
 
 model OrdenItem {
@@ -166,9 +192,9 @@ model OrdenItem {
   intervaloMeses Int?
 
   /// Repuesto de bodega (mueve stock). Null = escrito a mano, como siempre (no mueve stock).
-  productoId     Int?
+  productoId    Int?
   /// Costo promedio del producto al momento de usarlo (para la ganancia; solo lo ve el dueño).
-  costoUnitario  Decimal? @db.Decimal(10, 2)
+  costoUnitario Decimal? @db.Decimal(10, 2)
 
   orden        OrdenTrabajo  @relation(fields: [ordenId], references: [id], onDelete: Cascade)
   tipoServicio TipoServicio? @relation(fields: [tipoServicioId], references: [id])
@@ -214,10 +240,10 @@ model Producto {
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
-  itemsOrden   OrdenItem[]
-  itemsCompra  CompraItem[]
-  movimientos  MovimientoInventario[]
-  itemsConteo  ConteoItem[]
+  itemsOrden  OrdenItem[]
+  itemsCompra CompraItem[]
+  movimientos MovimientoInventario[]
+  itemsConteo ConteoItem[]
 
   @@index([nombre(ops: raw("gin_trgm_ops"))], type: Gin, map: "productos_nombre_trgm_idx")
   @@map("productos")

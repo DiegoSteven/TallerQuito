@@ -1,4 +1,4 @@
-import type { ChecklistRecepcion, MarcaDanio } from '@taller/shared';
+import type { ChecklistRecepcion, MarcaDanio, TrazosFirma } from '@taller/shared';
 import { token } from './api';
 
 export { formatoNumeroOrden as formatoNumero } from '@taller/shared';
@@ -69,6 +69,9 @@ export interface Orden {
   cliente: Cliente | null;
   items: ItemOrden[];
   creadoPor: { nombre: string } | null;
+  actualizadoEn: string;
+  /** Firma vigente del cliente en pantalla: ninguna o una. */
+  firmas: { id: number; nombre: string; cedulaRuc: string | null; trazos: TrazosFirma; firmadaEn: string; tomadaPor: { nombre: string } | null }[];
 }
 
 export interface TipoServicio {

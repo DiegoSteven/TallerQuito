@@ -27,6 +27,7 @@ import {
   proximoCambio,
   letraDanio,
   svgCombustible,
+  svgFirma,
   svgVista,
   TALLER,
   textoCombustible,
@@ -35,6 +36,7 @@ import {
   type Carroceria,
   type ChecklistRecepcion,
   type MarcaDanio,
+  type TrazosFirma,
 } from '@taller/shared';
 import type { OrdenDetalle } from './ordenes.module';
 
@@ -520,10 +522,18 @@ function detalleTrabajos(o: OrdenDetalle, { recuadro }: Recuadros): Content[] {
 
 function autorizacionYFirmas(o: OrdenDetalle, { recuadro }: Recuadros): Content[] {
   const c = o.cliente ?? o.vehiculo.cliente; // quien trajo el carro en esta orden
-  const lineaFirma = (titulo: string, detalle: string): Column => ({
+  // Firmada en pantalla: el texto lleva el nombre y la cédula de quien firmó, aunque luego se corrija la ficha.
+  const firma = o.firmas.at(0);
+  const quien = firma ?? c;
+  const ALTO_FIRMA = 34;
+  const lineaFirma = (titulo: string, detalle: string, trazos?: TrazosFirma): Column => ({
     width: '*',
     stack: [
-      { canvas: [{ type: 'line', x1: 20, y1: 0, x2: 230, y2: 0, lineWidth: 0.8, lineColor: TINTA }], margin: [0, 20, 0, 3] },
+      ...(trazos ? [{ svg: svgFirma(trazos), fit: [200, ALTO_FIRMA] as [number, number], alignment: 'center' as const, margin: [0, 3, 0, 0] as [number, number, number, number] }] : []),
+      {
+        canvas: [{ type: 'line', x1: 20, y1: 0, x2: 230, y2: 0, lineWidth: 0.8, lineColor: TINTA }],
+        margin: [0, trazos ? 1 : firma ? ALTO_FIRMA + 4 : 20, 0, 3],
+      },
       { text: titulo, bold: true, fontSize: 8, alignment: 'center', characterSpacing: 1 },
       { text: detalle, fontSize: 7, color: GRIS, alignment: 'center' },
     ],
@@ -533,7 +543,7 @@ function autorizacionYFirmas(o: OrdenDetalle, { recuadro }: Recuadros): Content[
       margin: [0, 5, 0, 0],
       ...recuadro('autorizacion', { ancho: ANCHO, fondo: FONDO_SUAVE }, [
         { text: 'AUTORIZACIÓN DEL CLIENTE', bold: true, fontSize: 7, color: ROJO, characterSpacing: 1, margin: [0, 0, 0, 2] },
-        ...clausulaAutorizacion(c.nombre, c.cedulaRuc).map((p) => ({
+        ...clausulaAutorizacion(quien.nombre, quien.cedulaRuc).map((p) => ({
           text: p,
           fontSize: 6.8,
           color: '#374151',
@@ -545,7 +555,12 @@ function autorizacionYFirmas(o: OrdenDetalle, { recuadro }: Recuadros): Content[
     {
       unbreakable: true,
       columns: [
-        lineaFirma('FIRMA DEL CLIENTE', `${c.nombre}${c.cedulaRuc ? `  ·  C.I. ${c.cedulaRuc}` : '  ·  C.I. ________________'}`),
+        lineaFirma(
+          'FIRMA DEL CLIENTE',
+          `${quien.nombre}${quien.cedulaRuc ? `  ·  C.I. ${quien.cedulaRuc}` : '  ·  C.I. ________________'}` +
+            (firma ? `\nFirmado en pantalla el ${fechaHora(firma.firmadaEn)!.fecha} a las ${fechaHora(firma.firmadaEn)!.hora}` : ''),
+          firma ? (firma.trazos as unknown as TrazosFirma) : undefined,
+        ),
         lineaFirma('FIRMA JEFE DE TALLER', TALLER.nombre),
       ],
     } as Content,

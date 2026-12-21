@@ -10,3 +10,4 @@ export * from './importacion';
 
 export * from './bodega';
 export * from './cartera';
+export * from './firma';

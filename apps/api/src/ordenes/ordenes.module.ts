@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Body,
   Controller,
   ForbiddenException,
@@ -16,14 +17,15 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
-import { BODEGA_ACTIVA, formatoNumeroOrden, validarChecklist, validarMarcas } from '@taller/shared';
+import { BODEGA_ACTIVA, formatoNumeroOrden, validarChecklist, validarFirma, validarMarcas } from '@taller/shared';
 import type { Response } from 'express';
+import { isDeepStrictEqual } from 'node:util';
 import { Roles, UsuarioActual, UsuarioSesion } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { logoParaPdf } from '../landing/logo';
 import { BodegaService } from '../bodega/bodega.service';
 import { generarPdfOrden } from './orden-pdf';
-import { ActualizarOrdenDto, CrearOrdenDto, ItemOrdenDto, ListarOrdenesDto } from './ordenes.dto';
+import { ActualizarOrdenDto, CrearOrdenDto, FirmarOrdenDto, ItemOrdenDto, ListarOrdenesDto } from './ordenes.dto';
 
 const INCLUIR_DETALLE = {
   vehiculo: { include: { cliente: true } },
@@ -35,6 +37,13 @@ const INCLUIR_DETALLE = {
   },
   mecanico: { select: { id: true, nombre: true } },
   creadoPor: { select: { id: true, nombre: true } },
+  /** Firma vigente del cliente (ninguna o una). */
+  firmas: {
+    where: { anuladaEn: null },
+    include: { tomadaPor: { select: { id: true, nombre: true } } },
+    orderBy: { id: 'desc' },
+    take: 1,
+  },
 } satisfies Prisma.OrdenTrabajoInclude;
 
 export type OrdenDetalle = Prisma.OrdenTrabajoGetPayload<{ include: typeof INCLUIR_DETALLE }>;
@@ -46,6 +55,22 @@ const totalItems = (items: ItemOrdenDto[]) =>
   new Prisma.Decimal(items.reduce((s, i) => s + i.cantidad * i.precioUnitario, 0).toFixed(2));
 
 const aFecha = (s?: string | null) => (s === undefined ? undefined : s === null ? null : new Date(s));
+
+/** Lo que el cliente acepta al firmar: después de la firma no se cambia. */
+function cambiosEnLoFirmado(
+  o: Pick<OrdenDetalle, 'kilometraje' | 'motivo' | 'combustible' | 'recepcion' | 'carroceria' | 'danios'>,
+  dto: ActualizarOrdenDto,
+): string[] {
+  const distinto = (nuevo: unknown, actual: unknown, vacio: unknown) =>
+    nuevo !== undefined && !isDeepStrictEqual(JSON.parse(JSON.stringify(nuevo ?? vacio)), actual ?? vacio);
+  const cambios: string[] = [];
+  if (distinto(dto.kilometraje, o.kilometraje, null)) cambios.push('kilometraje');
+  if (distinto(dto.motivo, o.motivo, '')) cambios.push('lo que pide el cliente');
+  if (distinto(dto.combustible, o.combustible, null)) cambios.push('combustible');
+  if (distinto(dto.recepcion, o.recepcion, {})) cambios.push('checklist');
+  if (distinto(dto.danios, o.danios, []) || distinto(dto.carroceria, o.carroceria, 'AUTO')) cambios.push('estado de la carrocería');
+  return cambios;
+}
 
 @Injectable()
 export class OrdenesService {
@@ -184,6 +209,15 @@ export class OrdenesService {
     if (dto.items) this.validarItems(dto.items);
 
     return this.prisma.$transaction(async (tx) => {
+      const { orden: vigente, firma } = await this.bloquearConFirma(tx, id);
+      if (firma) {
+        const cambios = cambiosEnLoFirmado(vigente, dto);
+        if (cambios.length) {
+          throw new BadRequestException(
+            `El cliente ya firmó la recepción: no se puede cambiar ${cambios.join(', ')}. Para corregirlo, el dueño debe anular la firma.`,
+          );
+        }
+      }
       const itemsConCosto = dto.items ? await this.bodega.prepararItemsOrden(tx, dto.items, actual.items) : undefined;
       if (dto.items) await tx.ordenItem.deleteMany({ where: { ordenId: id } });
       const orden = await tx.ordenTrabajo.update({
@@ -208,6 +242,44 @@ export class OrdenesService {
       // Solo la diferencia de repuestos de bodega mueve stock (p. ej. de 2 a 3 galones: sale 1).
       if (dto.items) await this.bodega.aplicarOrden(tx, orden, actual.items, dto.items, usuario.id);
       if (dto.kilometraje !== undefined) await this.actualizarKmVehiculo(tx, actual.vehiculoId);
+      return tx.ordenTrabajo.findUniqueOrThrow({ where: { id }, include: INCLUIR_DETALLE });
+    });
+  }
+
+  /** Reserva la orden hasta terminar la transacción, para que nadie la edite mientras se firma (ni al revés). */
+  private async bloquearConFirma(tx: Prisma.TransactionClient, id: number) {
+    await tx.$queryRaw`SELECT "id" FROM "ordenes_trabajo" WHERE "id" = ${id} FOR UPDATE`;
+    const orden = await tx.ordenTrabajo.findUnique({ where: { id }, include: INCLUIR_DETALLE });
+    if (!orden) throw new NotFoundException('Orden no encontrada');
+    return { orden, firma: orden.firmas.at(0) };
+  }
+
+  /** El cliente firma en pantalla cómo deja el vehículo. Desde ahí la recepción queda bloqueada. */
+  async firmar(id: number, dto: FirmarOrdenDto, usuario: UsuarioSesion) {
+    const error = validarFirma(dto.trazos);
+    if (error) throw new BadRequestException(error);
+    return this.prisma.$transaction(async (tx) => {
+      const { orden, firma } = await this.bloquearConFirma(tx, id);
+      if (orden.estado !== 'ABIERTA') throw new BadRequestException('Solo se firma una orden con el vehículo en el taller');
+      if (firma) throw new ConflictException('La orden ya está firmada');
+      if (orden.actualizadoEn.getTime() !== new Date(dto.actualizadoEn).getTime()) {
+        throw new ConflictException('La orden cambió mientras el cliente firmaba. Cierre, revise los datos con el cliente y firme de nuevo.');
+      }
+      const cliente = orden.cliente ?? orden.vehiculo.cliente;
+      await tx.firmaOrden.create({
+        data: { ordenId: id, nombre: cliente.nombre, cedulaRuc: cliente.cedulaRuc, trazos: dto.trazos, tomadaPorId: usuario.id },
+      });
+      return tx.ordenTrabajo.findUniqueOrThrow({ where: { id }, include: INCLUIR_DETALLE });
+    });
+  }
+
+  /** Quita la firma para corregir la recepción. No se borra: queda quién la anuló y cuándo. */
+  async anularFirma(id: number, usuario: UsuarioSesion) {
+    return this.prisma.$transaction(async (tx) => {
+      const { orden, firma } = await this.bloquearConFirma(tx, id);
+      if (orden.estado !== 'ABIERTA') throw new BadRequestException('Solo se anula la firma con el vehículo en el taller');
+      if (!firma) throw new BadRequestException('La orden no está firmada');
+      await tx.firmaOrden.update({ where: { id: firma.id }, data: { anuladaEn: new Date(), anuladaPorId: usuario.id } });
       return tx.ordenTrabajo.findUniqueOrThrow({ where: { id }, include: INCLUIR_DETALLE });
     });
   }
@@ -283,6 +355,18 @@ class OrdenesController {
     return this.ordenes.entregar(id);
   }
 
+  @Roles('DUENO', 'RECEPCION')
+  @Post(':id/firma')
+  firmar(@Param('id', ParseIntPipe) id: number, @Body() dto: FirmarOrdenDto, @UsuarioActual() u: UsuarioSesion) {
+    return this.ordenes.firmar(id, dto, u);
+  }
+
+  @Roles('DUENO')
+  @Post(':id/anular-firma')
+  anularFirma(@Param('id', ParseIntPipe) id: number, @UsuarioActual() u: UsuarioSesion) {
+    return this.ordenes.anularFirma(id, u);
+  }
+
   @Roles('DUENO')
   @Post(':id/reabrir')
   reabrir(@Param('id', ParseIntPipe) id: number) {
@@ -296,14 +380,19 @@ class OrdenesController {
     return this.ordenes.anular(id, u.id);
   }
 
-  /** Orden de trabajo en PDF, para imprimir y que firmen el cliente y el jefe de taller. */
+  /**
+   * Orden de trabajo en PDF. Si el cliente firmó en pantalla, sale con su firma;
+   * `?original=1` la da con las líneas en blanco, para firmar en papel.
+   */
   @ApiProduces('application/pdf')
   @Get(':id/orden.pdf')
-  async pdf(@Param('id', ParseIntPipe) id: number, @Res() res: Response) {
+  async pdf(@Param('id', ParseIntPipe) id: number, @Res() res: Response, @Query('original') original?: string) {
     const orden = await this.ordenes.obtener(id);
-    const pdf = generarPdfOrden(orden, await logoParaPdf(this.prisma));
+    const sinFirma = original === '1';
+    const sufijo = orden.firmas.length ? (sinFirma ? '_original' : '_firmada') : '';
+    const pdf = generarPdfOrden(sinFirma ? { ...orden, firmas: [] } : orden, await logoParaPdf(this.prisma));
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="Orden_${formatoNumeroOrden(orden.numero)}_${orden.vehiculo.placa}.pdf"`);
+    res.setHeader('Content-Disposition', `inline; filename="Orden_${formatoNumeroOrden(orden.numero)}_${orden.vehiculo.placa}${sufijo}.pdf"`);
     pdf.pipe(res);
     pdf.end();
   }

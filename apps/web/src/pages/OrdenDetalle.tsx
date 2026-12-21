@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HITOS_ORDEN, intervaloEfectivo, proximoCambio } from '@taller/shared';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { FirmarEnPantalla, VerFirma } from '../components/FirmaCliente';
 import { Icono } from '../components/Iconos';
 import { Checklist, Combustible, DiagramaCarroceria } from '../components/Recepcion';
 import { abrirPdf, dinero, ESTADOS_ORDEN, fechaHora, formatoNumero, km, textoProximo, type ItemOrden, type Orden } from '../tipos';
@@ -67,6 +68,7 @@ export function OrdenDetalle() {
   const { id } = useParams();
   const { usuario } = useAuth();
   const qc = useQueryClient();
+  const [firmando, setFirmando] = useState(false);
   const { data: o, isLoading, error } = useQuery({ queryKey: ['orden', id], queryFn: () => api<Orden>(`/ordenes/${id}`) });
 
   const accion = useMutation({
@@ -86,6 +88,7 @@ export function OrdenDetalle() {
   const repuestos = o.items.filter((i) => i.tipo === 'REPUESTO');
   const manoObra = o.items.filter((i) => i.tipo === 'MANO_OBRA');
   const suma = (l: ItemOrden[]) => l.reduce((s, i) => s + Number(i.cantidad) * Number(i.precioUnitario), 0);
+  const firma = o.firmas.at(0);
   const estado = ESTADOS_ORDEN[o.estado];
   const ahora = () => new Date().toISOString();
 
@@ -127,10 +130,30 @@ export function OrdenDetalle() {
                 )}
               </p>
             </div>
-            <button type="button" onClick={() => abrirPdf(`/ordenes/${o.id}/orden.pdf`)} className="btn btn-marca">
+            {abierta && !firma && usuario?.rol !== 'MECANICO' && (
+              <button type="button" onClick={() => setFirmando(true)} className="btn btn-marca">
+                <Icono nombre="editar" className="h-4 w-4" />
+                Firmar en pantalla
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => abrirPdf(`/ordenes/${o.id}/orden.pdf`)}
+              className={firma || !abierta ? 'btn btn-marca' : 'btn border border-white/25 bg-white/10 text-white hover:bg-white/20'}
+            >
               <Icono nombre="imprimir" className="h-4 w-4" />
-              Imprimir para firmar
+              {firma ? 'PDF firmado' : 'Imprimir para firmar'}
             </button>
+            {firma && (
+              <button
+                type="button"
+                onClick={() => abrirPdf(`/ordenes/${o.id}/orden.pdf?original=1`)}
+                className="btn border border-white/25 bg-white/10 text-white hover:bg-white/20"
+              >
+                <Icono nombre="documento" className="h-4 w-4" />
+                PDF original
+              </button>
+            )}
             {puedeEditar && (
               <Link to={`/ordenes/${o.id}/editar`} className="btn border border-white/25 bg-white/10 text-white hover:bg-white/20">
                 <Icono nombre="editar" className="h-4 w-4" />
@@ -140,6 +163,42 @@ export function OrdenDetalle() {
           </div>
         </div>
       </section>
+
+      {firmando && <FirmarEnPantalla orden={o} onCerrar={() => setFirmando(false)} />}
+
+      {firma && (
+        <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+          <div className="rounded-xl bg-white p-2">
+            <VerFirma trazos={firma.trazos} />
+          </div>
+          <div className="mr-auto text-sm">
+            <div className="flex items-center gap-1.5 font-display font-bold text-emerald-800">
+              <Icono nombre="candado" className="h-4 w-4" />
+              Recepción firmada por el cliente
+            </div>
+            <div className="font-semibold text-tinta">
+              {firma.nombre}
+              {firma.cedulaRuc && ` · C.I. ${firma.cedulaRuc}`}
+            </div>
+            <div className="text-slate-500">
+              {fechaHora(firma.firmadaEn)}
+              {firma.tomadaPor && ` · atendió ${firma.tomadaPor.nombre}`}
+            </div>
+          </div>
+          {abierta && usuario?.rol === 'DUENO' && (
+            <button
+              type="button"
+              className="btn btn-sm border border-red-200 bg-white text-red-700 hover:bg-red-50"
+              disabled={accion.isPending}
+              onClick={() =>
+                confirm('¿Anular la firma para corregir la recepción? El cliente tendrá que firmar de nuevo.') && accion.mutate({ ruta: '/anular-firma' })
+              }
+            >
+              Anular firma
+            </button>
+          )}
+        </section>
+      )}
 
       {/* Avance de la orden: los 4 hitos del talonario */}
       <section className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">

@@ -17,7 +17,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { EstadoOrden, TipoItem } from '@prisma/client';
-import { CARROCERIAS, COMBUSTIBLE_MAX, type ChecklistRecepcion, type MarcaDanio } from '@taller/shared';
+import { CARROCERIAS, COMBUSTIBLE_MAX, type ChecklistRecepcion, type MarcaDanio, type TrazosFirma } from '@taller/shared';
 import { BusquedaDto } from '../common/paginacion.dto';
 
 export class ItemOrdenDto {
@@ -79,6 +79,13 @@ export class CrearOrdenDto {
 }
 
 export class ActualizarOrdenDto extends PartialType(OmitType(CrearOrdenDto, ['vehiculoId', 'entregada'] as const)) {}
+
+export class FirmarOrdenDto {
+  /** Trazos del dedo sobre el recuadro de firma. Forma y límites en @taller/shared → validarFirma. */
+  @IsArray() trazos: TrazosFirma;
+  /** Versión de la orden (`actualizadoEn`) que el cliente vio en pantalla: si cambió mientras firmaba, se rechaza. */
+  @IsDateString() actualizadoEn: string;
+}
 
 export class ListarOrdenesDto extends BusquedaDto {
   @IsOptional() @IsEnum(EstadoOrden) estado?: EstadoOrden;

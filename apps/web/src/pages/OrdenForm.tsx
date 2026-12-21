@@ -147,6 +147,9 @@ export function OrdenForm() {
   /** Lo que esta orden ya tenía sacado de bodega (al editar, eso se "devuelve" antes de calcular lo que queda). */
   const [enOrden, setEnOrden] = useState<Map<number, number>>(new Map());
 
+  /** El cliente ya firmó en pantalla: lo que aceptó (km, pedido, checklist, combustible y golpes) no se edita. */
+  const [firmada, setFirmada] = useState(false);
+
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
 
@@ -169,6 +172,7 @@ export function OrdenForm() {
       api<Orden>(`/ordenes/${id}`).then((o) => {
         elegirVehiculo(o.vehiculo);
         setNumero(o.numero);
+        setFirmada(o.firmas.length > 0);
         setKilometraje(String(o.kilometraje));
         setMotivo(o.motivo ?? '');
         setObservaciones(o.observaciones ?? '');
@@ -263,16 +267,20 @@ export function OrdenForm() {
 
       // 3. Orden
       const cuerpo = {
-        kilometraje: Number(kilometraje),
-        motivo: motivo.trim() || undefined,
+        ...(firmada
+          ? {}
+          : {
+              kilometraje: Number(kilometraje),
+              motivo: motivo.trim() || undefined,
+              recepcion,
+              combustible: combustible ?? undefined,
+              carroceria,
+              danios,
+            }),
         observaciones: observaciones.trim() || undefined,
         fechaLlegada: deInputFechaHora(fechaLlegada) ?? undefined,
         fechaPedidoRepuestos: deInputFechaHora(fechaPedido),
         fechaLlegadaRepuestos: deInputFechaHora(fechaLlegadaRep),
-        recepcion,
-        combustible: combustible ?? undefined,
-        carroceria,
-        danios,
         items: filas
           .filter((f) => f.descripcion.trim())
           .map((f) => ({
@@ -616,10 +624,16 @@ export function OrdenForm() {
       </Tarjeta>
 
       <fieldset disabled={datosBloqueados} className="min-w-0 disabled:opacity-50">
+        {firmada && (
+          <p className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+            <Icono nombre="candado" className="h-4 w-4 shrink-0" />
+            El cliente ya firmó: kilometraje, pedido, checklist, combustible y golpes no se pueden cambiar. Repuestos y mano de obra sí.
+          </p>
+        )}
         <Tarjeta titulo="Llegada">
           <div className="grid gap-3 md:grid-cols-4">
             <Campo etiqueta="Kilómetros *">
-              <input className={`${INPUT} text-lg font-bold`} inputMode="numeric" value={kilometraje} onChange={(e) => setKilometraje(e.target.value.replace(/\D/g, ''))} />
+              <input className={`${INPUT} text-lg font-bold`} disabled={firmada} inputMode="numeric" value={kilometraje} onChange={(e) => setKilometraje(e.target.value.replace(/\D/g, ''))} />
             </Campo>
             <Campo etiqueta="Llegada del cliente">
               <input className={INPUT} type="datetime-local" value={fechaLlegada} onChange={(e) => setFechaLlegada(e.target.value)} />
@@ -631,15 +645,15 @@ export function OrdenForm() {
               <input className={INPUT} type="datetime-local" value={fechaLlegadaRep} onChange={(e) => setFechaLlegadaRep(e.target.value)} />
             </Campo>
             <Campo etiqueta="¿Qué pide el cliente?" ancho="md:col-span-4">
-              <input className={INPUT} value={motivo} placeholder="Ej: mantenimiento de los 100 mil, suena la suspensión…" onChange={(e) => setMotivo(e.target.value)} />
+              <input className={INPUT} disabled={firmada} value={motivo} placeholder="Ej: mantenimiento de los 100 mil, suena la suspensión…" onChange={(e) => setMotivo(e.target.value)} />
             </Campo>
           </div>
         </Tarjeta>
 
         <Tarjeta titulo="Recepción del vehículo">
           <div className="grid items-start gap-6 lg:grid-cols-[1fr_auto]">
-            <Checklist valor={recepcion} onChange={setRecepcion} />
-            <Combustible valor={combustible} onChange={setCombustible} />
+            <Checklist valor={recepcion} onChange={firmada ? undefined : setRecepcion} />
+            <Combustible valor={combustible} onChange={firmada ? undefined : setCombustible} />
           </div>
         </Tarjeta>
 
@@ -647,7 +661,7 @@ export function OrdenForm() {
           <DiagramaCarroceria
             carroceria={carroceria}
             marcas={danios}
-            onChange={setDanios}
+            onChange={firmada ? undefined : setDanios}
             onCarroceria={setCarroceria}
             tipoActivo={tipoDanio}
             onTipoActivo={setTipoDanio}
