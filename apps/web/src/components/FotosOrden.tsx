@@ -5,7 +5,7 @@ import { useAuth } from '../auth';
 import { fechaHora, type Orden } from '../tipos';
 import { Icono } from './Iconos';
 
-const MAX_FOTOS = 20;
+const MAX_FOTOS = 3;
 
 /**
  * Reduce la foto en el celular antes de subirla: una foto de cámara (3–5 MB) queda en ≈300 KB a 1600 px,

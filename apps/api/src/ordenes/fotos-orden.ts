@@ -30,7 +30,7 @@ import { PrismaService } from '../prisma/prisma.service';
 /** En Docker es el volumen `fotos_ordenes` (fuera de la carpeta pública de la landing). */
 export const carpetaFotosOrdenes = () => path.resolve(process.env.FOTOS_ORDENES_DIR ?? path.join(process.cwd(), 'fotos-ordenes'));
 
-export const MAX_FOTOS_POR_ORDEN = 20;
+export const MAX_FOTOS_POR_ORDEN = 3;
 const MAX_FOTO = 2 * 1024 * 1024;
 const MAX_MINIATURA = 300 * 1024;
 
