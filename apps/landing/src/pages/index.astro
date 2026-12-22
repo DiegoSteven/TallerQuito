@@ -408,6 +408,7 @@ const jsonLd = {
         </div>
         <div class="footer-links">
           <span>© {new Date().getFullYear()} {taller.nombre}. Todos los derechos reservados.</span>
+          <a href="/privacidad" class="footer-privacidad">Política de privacidad</a>
         </div>
       </div>
     </footer>
@@ -1228,6 +1229,10 @@ const jsonLd = {
     font-size: 16px;
     letter-spacing: 0.05em;
   }
+
+  .footer-links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+  .footer-privacidad { color: #94A3B8; text-decoration: underline; }
+  .footer-privacidad:hover { color: #FFFFFF; }
 
   /* BOTÓN FLOTANTE WHATSAPP */
   .fab-wa {

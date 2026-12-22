@@ -1,0 +1,92 @@
+---
+import { TALLER } from '@taller/shared';
+
+const actualizada = '21 de diciembre de 2026';
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Política de privacidad · {TALLER.nombre}</title>
+    <meta name="description" content={`Cómo ${TALLER.nombre} cuida los datos de sus clientes y vehículos.`} />
+    <style>
+      body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1f2937; background: #f8fafc; line-height: 1.65; }
+      header { background: #0f172a; color: #fff; padding: 28px 20px; }
+      header a { color: #fca5a5; text-decoration: none; font-weight: 600; font-size: 14px; }
+      main, header > div { max-width: 760px; margin: 0 auto; }
+      h1 { margin: 10px 0 4px; font-size: 30px; line-height: 1.2; }
+      header p { margin: 0; color: #cbd5e1; font-size: 14px; }
+      main { padding: 28px 20px 60px; }
+      h2 { color: #c8102e; font-size: 18px; margin: 30px 0 8px; }
+      ul { padding-left: 22px; }
+      li { margin: 4px 0; }
+      a { color: #c8102e; }
+      .caja { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <a href="/">← Volver al inicio</a>
+        <h1>Política de privacidad</h1>
+        <p>{TALLER.nombre} · Actualizada el {actualizada}</p>
+      </div>
+    </header>
+    <main>
+      <p>
+        En {TALLER.nombre} ({TALLER.direccion}, {TALLER.ciudad}) cuidamos la información que nos confía al dejar su vehículo.
+        Aquí explicamos qué datos guardamos, para qué y cuáles son sus derechos, conforme a la Ley Orgánica de Protección de
+        Datos Personales del Ecuador.
+      </p>
+
+      <h2>Qué datos guardamos</h2>
+      <ul>
+        <li><b>Del cliente:</b> nombre, cédula o RUC, teléfono, correo y dirección.</li>
+        <li><b>Del vehículo:</b> placa, marca, modelo, año, color, cilindraje, chasis y kilometraje.</li>
+        <li><b>De cada visita:</b> la orden de trabajo, el estado en que se recibe el vehículo (checklist, combustible, golpes y fotos), los trabajos y repuestos, y la firma con la que autoriza el trabajo.</li>
+      </ul>
+
+      <h2>Para qué los usamos</h2>
+      <ul>
+        <li>Registrar y realizar los trabajos que usted autoriza, y entregarle su orden de trabajo.</li>
+        <li>Llevar el historial de mantenimiento de su vehículo.</li>
+        <li>Avisarle cuando le toque un mantenimiento (por ejemplo, el cambio de aceite).</li>
+        <li>Respaldar lo acordado en caso de dudas o reclamos sobre el estado del vehículo.</li>
+      </ul>
+      <p>No vendemos ni compartimos sus datos con terceros para publicidad.</p>
+
+      <h2>Dónde se guardan y quién los ve</h2>
+      <ul>
+        <li>En el sistema interno del taller, al que solo entra el personal del taller con usuario y contraseña. La conexión va cifrada (HTTPS).</li>
+        <li>Las fotos de los vehículos no son públicas: solo se ven dentro del sistema.</li>
+        <li>Se hacen copias de respaldo automáticas en un servidor contratado por el taller y en el Google Drive del taller, para no perder la información.</li>
+      </ul>
+
+      <h2>Este sitio web</h2>
+      <p>
+        Esta página es informativa: no pide datos ni tiene formularios. Usa servicios de terceros que tienen sus propias políticas:
+        Google Maps (el mapa), Google Fonts (los tipos de letra) y WhatsApp (los botones de contacto, que abren una conversación con el taller).
+      </p>
+
+      <h2>Cuánto tiempo los conservamos</h2>
+      <p>Mientras sea cliente del taller, para mantener el historial de su vehículo, o hasta que nos pida eliminarlos, salvo lo que la ley obligue a conservar.</p>
+
+      <h2>Sus derechos</h2>
+      <p>
+        Puede pedir en cualquier momento ver sus datos, corregirlos o actualizarlos, eliminarlos, oponerse a que los usemos para
+        recordatorios o recibir una copia. Escríbanos y le respondemos.
+      </p>
+
+      <div class="caja">
+        <b>Contacto</b><br />
+        Correo: <a href={`mailto:${TALLER.email}`}>{TALLER.email}</a><br />
+        Teléfono / WhatsApp: <a href={`https://wa.me/${TALLER.whatsapp}`}>{TALLER.telefono}</a><br />
+        {TALLER.direccion}, {TALLER.ciudad}
+      </div>
+    </main>
+  </body>
+</html>
