@@ -24,9 +24,12 @@ read -rsp "Secreto de cliente (no se muestra al escribir): " client_secret
 echo
 [ -n "$client_secret" ] || { echo "✖ Falta el secreto de cliente."; exit 1; }
 
-echo "Pegue el texto que mostró 'rclone authorize' (empieza con {\"access_token\") y presione Enter:"
-read -rs token
-echo
+echo "Pegue el texto que mostró 'rclone authorize' (empieza con {\"access_token\" o con eyJ) y presione Enter:"
+read -r token
+# rclone 1.76+ lo entrega codificado (eyJ…): {"token":"{\"access_token\":…}"}
+case "$token" in
+  eyJ*) token="$(printf %s "$token" | tr -- "-_" "+/" | { cat; printf "%s" "$(printf "%*s" $(( (4 - ${#token} % 4) % 4 )) "" | tr " " "=")"; } | base64 -d 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)['token'])" 2>/dev/null || true)" ;;
+esac
 case "$token" in
   \{*refresh_token*\}) ;;
   *) echo "✖ Eso no parece el texto de rclone (debe empezar con { y contener refresh_token)."; exit 1 ;;
