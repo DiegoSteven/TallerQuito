@@ -1,15 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BODEGA_ACTIVA, normalizarPlaca, proximoCambio, type Carroceria, type ChecklistRecepcion, type MarcaDanio, type TipoDanio } from '@taller/shared';
+import { BODEGA_ACTIVA, calcularTotales, IVA_PORCENTAJE, normalizarPlaca, validarDescuento, proximoCambio, type Carroceria, type ChecklistRecepcion, type MarcaDanio, type TipoDanio } from '@taller/shared';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { BuscarProducto } from '../components/BuscarProducto';
 import { Icono } from '../components/Iconos';
+import { ElegirIva } from '../components/ElegirIva';
 import { Checklist, Combustible, DiagramaCarroceria } from '../components/Recepcion';
 import {
   abrirPdf,
   pestanaParaPdf,
   aInputFechaHora,
+  aNumero,
   cantidad as verCantidad,
   deInputFechaHora,
   dinero,
@@ -82,7 +84,7 @@ const filaDeBodega = (p: Producto): FilaItem => ({
   precioUnitario: Number(p.precioVenta) ? String(Number(p.precioVenta)) : '',
   producto: { id: p.id, nombre: p.nombre, unidad: p.unidad, stock: Number(p.stock) },
 });
-const valorFila = (f: FilaItem) => (Number(f.cantidad) || 0) * (Number(f.precioUnitario) || 0);
+const valorFila = (f: FilaItem) => (aNumero(f.cantidad) || 0) * (aNumero(f.precioUnitario) || 0);
 const cantidadesPorProducto = (items: ItemOrden[]) => {
   const m = new Map<number, number>();
   for (const i of items) if (i.productoId) m.set(i.productoId, (m.get(i.productoId) ?? 0) + Number(i.cantidad));
@@ -144,6 +146,10 @@ export function OrdenForm() {
   const [danios, setDanios] = useState<MarcaDanio[]>([]);
   const [tipoDanio, setTipoDanio] = useState<TipoDanio>('GOLPE');
   const [filas, setFilas] = useState<FilaItem[]>([]);
+  /** null = todavía no se responde si los valores van con IVA o sin IVA. */
+  const [conIva, setConIva] = useState<boolean | null>(null);
+  const [tarifaIva, setTarifaIva] = useState(IVA_PORCENTAJE);
+  const [descuento, setDescuento] = useState('');
   /** Lo que esta orden ya tenía sacado de bodega (al editar, eso se "devuelve" antes de calcular lo que queda). */
   const [enOrden, setEnOrden] = useState<Map<number, number>>(new Map());
 
@@ -185,6 +191,9 @@ export function OrdenForm() {
         setDanios(o.danios ?? []);
         setFilas(o.items.map((i) => filaNueva(i.tipo, i)));
         setEnOrden(cantidadesPorProducto(o.items));
+        setConIva(o.ivaPorcentaje === null ? null : Number(o.ivaPorcentaje) > 0);
+        setTarifaIva(Number(o.ivaPorcentaje) || IVA_PORCENTAJE);
+        setDescuento(Number(o.descuento) ? String(Number(o.descuento)) : '');
       }, (e: Error) => setError(e.message));
     } else if (params.get('vehiculo')) {
       api<{ vehiculo: Vehiculo }>(`/vehiculos/${params.get('vehiculo')}/historial`).then((h) => elegirVehiculo(h.vehiculo));
@@ -226,6 +235,13 @@ export function OrdenForm() {
   const repuestos = filas.filter((f) => f.tipo === 'REPUESTO');
   const manoObra = filas.filter((f) => f.tipo === 'MANO_OBRA');
   const suma = (l: FilaItem[]) => l.reduce((s, f) => s + valorFila(f), 0);
+  const valorDescuento = aNumero(descuento);
+  const totales = calcularTotales(
+    filas.map((f) => ({ cantidad: aNumero(f.cantidad) || 0, precioUnitario: aNumero(f.precioUnitario) || 0 })),
+    valorDescuento || 0,
+    conIva ? tarifaIva : 0,
+  );
+  const errorDescuento = validarDescuento(valorDescuento, totales.subtotal);
   const cambiarFila = (clave: number, cambio: Partial<FilaItem>) => setFilas(filas.map((f) => (f.clave === clave ? { ...f, ...cambio } : f)));
 
   async function guardar(e: FormEvent, imprimir = false, forzarKm = false, ventanaAbierta?: Window | null) {
@@ -240,8 +256,12 @@ export function OrdenForm() {
     if (!vehiculo && !placaNueva) return fallar('Primero busque la placa del vehículo.');
     if (!cli.nombre.trim()) return fallar('Falta el nombre del cliente.');
     if (!kilometraje) return fallar('Falta el kilometraje.');
-    const incompletas = filas.filter((f) => f.descripcion.trim() && !(Number(f.cantidad) > 0));
+    const incompletas = filas.filter((f) => f.descripcion.trim() && !(aNumero(f.cantidad) > 0));
     if (incompletas.length) return fallar('Revise las cantidades de repuestos y mano de obra.');
+
+    const sinPrecio = filas.find((f) => f.descripcion.trim() && !(aNumero(f.precioUnitario) >= 0));
+    if (sinPrecio) return fallar(`El precio de "${sinPrecio.descripcion.trim()}" no es válido. Escríbalo así: 12.50`);
+    if (errorDescuento) return fallar(errorDescuento);
 
     setGuardando(true);
     try {
@@ -281,14 +301,16 @@ export function OrdenForm() {
         fechaLlegada: deInputFechaHora(fechaLlegada) ?? undefined,
         fechaPedidoRepuestos: deInputFechaHora(fechaPedido),
         fechaLlegadaRepuestos: deInputFechaHora(fechaLlegadaRep),
+        descuento: totales.descuento,
+        conIva: conIva ?? undefined,
         items: filas
           .filter((f) => f.descripcion.trim())
           .map((f) => ({
             tipo: f.tipo,
             productoId: f.producto?.id ?? null,
             descripcion: f.descripcion.trim(),
-            cantidad: Number(f.cantidad),
-            precioUnitario: Number(f.precioUnitario) || 0,
+            cantidad: aNumero(f.cantidad),
+            precioUnitario: aNumero(f.precioUnitario),
             ...(f.tipoServicioId
               ? {
                   tipoServicioId: Number(f.tipoServicioId),
@@ -671,6 +693,35 @@ export function OrdenForm() {
         <Tarjeta titulo="Detalle de repuestos">{tablaFilas('REPUESTO', repuestos)}</Tarjeta>
         <Tarjeta titulo="Detalle de mano de obra">{tablaFilas('MANO_OBRA', manoObra)}</Tarjeta>
 
+        <Tarjeta titulo="Valores">
+          <div className="grid items-start gap-6 md:grid-cols-2">
+            <div className="space-y-4">
+              <div>
+                <span className="label">¿Los valores van con IVA o sin IVA?</span>
+                <ElegirIva valor={conIva} onChange={setConIva} porcentaje={tarifaIva} />
+                {conIva === null && (
+                  <p className="mt-1.5 text-xs text-slate-500">Puede elegirlo después; se pide antes de entregar el vehículo.</p>
+                )}
+              </div>
+              <Campo etiqueta="Descuento ($)" ancho="max-w-[12rem]">
+                <input className={INPUT} inputMode="decimal" placeholder="0.00" value={descuento} onChange={(e) => setDescuento(e.target.value)} />
+              </Campo>
+              {errorDescuento && <p className="text-sm font-semibold text-red-700">{errorDescuento}</p>}
+            </div>
+            <dl className="space-y-1.5 rounded-xl bg-slate-50 p-4 text-sm">
+              <div className="flex justify-between"><dt>Subtotal</dt><dd>{dinero(totales.subtotal)}</dd></div>
+              <div className="flex justify-between"><dt>Descuento</dt><dd>-{dinero(totales.descuento)}</dd></div>
+              <div className="flex justify-between">
+                <dt>IVA{conIva ? ` ${tarifaIva}%` : ''}</dt>
+                <dd>{conIva === null ? 'por definir' : conIva ? dinero(totales.iva) : 'sin IVA'}</dd>
+              </div>
+              <div className="flex justify-between border-t border-slate-200 pt-2 font-display text-lg font-black text-marca">
+                <dt>Total</dt><dd>{dinero(totales.total)}</dd>
+              </div>
+            </dl>
+          </div>
+        </Tarjeta>
+
         <Tarjeta titulo="Observaciones">
           <textarea className={INPUT} rows={3} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
         </Tarjeta>
@@ -679,7 +730,7 @@ export function OrdenForm() {
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_-16px_rgba(15,23,42,0.35)] backdrop-blur md:-mx-8 md:px-8">
         <div className="mr-auto">
           <span className="text-sm text-slate-500">Total </span>
-          <b className="font-display text-2xl font-black text-marca">{dinero(suma(filas))}</b>
+          <b className="font-display text-2xl font-black text-marca">{dinero(totales.total)}</b>
           <span className="ml-3 hidden text-xs text-slate-500 sm:inline">
             Repuestos {dinero(suma(repuestos))} · Mano de obra {dinero(suma(manoObra))}
           </span>

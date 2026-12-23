@@ -17,7 +17,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
-import { BODEGA_ACTIVA, formatoNumeroOrden, validarChecklist, validarFirma, validarMarcas } from '@taller/shared';
+import { BODEGA_ACTIVA, calcularTotales, formatoNumeroOrden, IVA_PORCENTAJE, validarChecklist, validarDescuento, validarFirma, validarMarcas } from '@taller/shared';
 import type { Response } from 'express';
 import { isDeepStrictEqual } from 'node:util';
 import { Roles, UsuarioActual, UsuarioSesion } from '../common/decorators';
@@ -26,7 +26,7 @@ import { logoParaPdf } from '../landing/logo';
 import { BodegaService } from '../bodega/bodega.service';
 import { FotosOrdenController, FotosOrdenService } from './fotos-orden';
 import { generarPdfOrden } from './orden-pdf';
-import { ActualizarOrdenDto, CrearOrdenDto, FirmarOrdenDto, ItemOrdenDto, ListarOrdenesDto } from './ordenes.dto';
+import { ActualizarOrdenDto, CrearOrdenDto, EntregarOrdenDto, FirmarOrdenDto, ItemOrdenDto, ListarOrdenesDto } from './ordenes.dto';
 
 const INCLUIR_DETALLE = {
   vehiculo: { include: { cliente: true } },
@@ -53,8 +53,20 @@ export type OrdenDetalle = Prisma.OrdenTrabajoGetPayload<{ include: typeof INCLU
 /** Fecha de hoy en Ecuador (YYYY-MM-DD), aunque el servidor esté en UTC. */
 const hoyEcuador = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });
 
-const totalItems = (items: ItemOrdenDto[]) =>
-  new Prisma.Decimal(items.reduce((s, i) => s + i.cantidad * i.precioUnitario, 0).toFixed(2));
+type ValoresOrden = Pick<OrdenDetalle, 'items' | 'descuento' | 'ivaPorcentaje'>;
+
+/** Descuento, IVA y total para guardar. Lo que no viene en `cambios` se toma de la orden actual. */
+function valoresOrden(cambios: { items?: ItemOrdenDto[]; descuento?: number | null; conIva?: boolean | null }, actual?: ValoresOrden) {
+  const items = cambios.items ?? actual?.items.map((i) => ({ cantidad: Number(i.cantidad), precioUnitario: Number(i.precioUnitario) })) ?? [];
+  const descuento = cambios.descuento ?? Number(actual?.descuento ?? 0);
+  const anterior = actual?.ivaPorcentaje == null ? null : Number(actual.ivaPorcentaje);
+  // Una orden que ya tenía IVA conserva su porcentaje aunque la tarifa haya cambiado.
+  const ivaPorcentaje = cambios.conIva == null ? anterior : cambios.conIva ? anterior || IVA_PORCENTAJE : 0;
+  const { subtotal, iva, total } = calcularTotales(items, descuento, ivaPorcentaje);
+  const error = validarDescuento(descuento, subtotal);
+  if (error) throw new BadRequestException(error);
+  return { descuento, ivaPorcentaje, iva, total };
+}
 
 const aFecha = (s?: string | null) => (s === undefined ? undefined : s === null ? null : new Date(s));
 
@@ -170,7 +182,7 @@ export class OrdenesService {
           kilometraje: dto.kilometraje,
           motivo: dto.motivo,
           observaciones: dto.observaciones,
-          total: totalItems(items),
+          ...valoresOrden({ ...dto, items }),
           estado: dto.entregada ? 'CERRADA' : 'ABIERTA',
           fechaLlegada,
           fechaPedidoRepuestos: aFecha(dto.fechaPedidoRepuestos),
@@ -238,7 +250,8 @@ export class OrdenesService {
           recepcion: dto.recepcion,
           carroceria: dto.carroceria,
           danios: dto.danios as unknown as Prisma.InputJsonValue | undefined,
-          ...(dto.items && itemsConCosto ? { items: { create: itemsConCosto }, total: totalItems(dto.items) } : {}),
+          ...(itemsConCosto ? { items: { create: itemsConCosto } } : {}),
+          ...(dto.items || dto.descuento != null || dto.conIva != null ? valoresOrden(dto, vigente) : {}),
         },
       });
       // Solo la diferencia de repuestos de bodega mueve stock (p. ej. de 2 a 3 galones: sale 1).
@@ -287,16 +300,21 @@ export class OrdenesService {
   }
 
   /** Entrega el vehículo: la orden se cierra y queda en el historial. */
-  async entregar(id: number) {
-    const o = await this.obtener(id);
-    if (o.estado !== 'ABIERTA') throw new BadRequestException('Solo se puede entregar una orden abierta');
-    if (o.items.length === 0) {
-      throw new BadRequestException('Agregue al menos un repuesto o trabajo de mano de obra antes de entregar');
-    }
-    return this.prisma.ordenTrabajo.update({
-      where: { id },
-      data: { estado: 'CERRADA', fechaEntrega: o.fechaEntrega ?? new Date() },
-      include: INCLUIR_DETALLE,
+  async entregar(id: number, conIva?: boolean) {
+    return this.prisma.$transaction(async (tx) => {
+      const { orden: o } = await this.bloquearConFirma(tx, id);
+      if (o.estado !== 'ABIERTA') throw new BadRequestException('Solo se puede entregar una orden abierta');
+      if (o.items.length === 0) {
+        throw new BadRequestException('Agregue al menos un repuesto o trabajo de mano de obra antes de entregar');
+      }
+      if (o.ivaPorcentaje === null && conIva == null) {
+        throw new BadRequestException('Antes de entregar, elija si la orden se cobra con IVA o sin IVA');
+      }
+      return tx.ordenTrabajo.update({
+        where: { id },
+        data: { estado: 'CERRADA', fechaEntrega: o.fechaEntrega ?? new Date(), ...(conIva == null ? {} : valoresOrden({ conIva }, o)) },
+        include: INCLUIR_DETALLE,
+      });
     });
   }
 
@@ -353,8 +371,8 @@ class OrdenesController {
 
   @Roles('DUENO', 'RECEPCION')
   @Post(':id/entregar')
-  entregar(@Param('id', ParseIntPipe) id: number) {
-    return this.ordenes.entregar(id);
+  entregar(@Param('id', ParseIntPipe) id: number, @Body() dto?: EntregarOrdenDto) {
+    return this.ordenes.entregar(id, dto?.conIva);
   }
 
   @Roles('DUENO', 'RECEPCION')

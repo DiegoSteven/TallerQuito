@@ -55,6 +55,10 @@ export interface Orden {
   estado: EstadoOrden;
   motivo: string | null;
   observaciones: string | null;
+  descuento: string;
+  /** null = todavía no se pregunta, "0" = sin IVA. */
+  ivaPorcentaje: string | null;
+  iva: string;
   total: string;
   fechaLlegada: string | null;
   fechaPedidoRepuestos: string | null;
@@ -89,6 +93,9 @@ export function textoProximo(p: { km: number | null; fecha: Date | null }): stri
     .filter(Boolean)
     .join(' · ');
 }
+
+/** Número escrito a mano, con punto o con coma decimal ("12,50"). Vacío = 0; si no es un número, NaN. */
+export const aNumero = (v: string) => Number(v.trim().replace(',', '.'));
 
 // ─── Formatos ───
 export const km = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('es-EC'));

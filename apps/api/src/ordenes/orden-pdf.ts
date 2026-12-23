@@ -464,6 +464,10 @@ function detalleTrabajos(o: OrdenDetalle, { recuadro }: Recuadros): Content[] {
   const filas = Math.max(4, repuestos.length, manoObra.length);
   const hayValores = o.items.length > 0;
   const ANCHO_TOTAL = 190;
+  const filaValor = (titulo: string, valor: string): TableCell[] => [
+    { text: titulo, fontSize: 8, color: GRIS },
+    { text: valor, fontSize: 8, alignment: 'right' },
+  ];
 
   return [
     {
@@ -499,8 +503,11 @@ function detalleTrabajos(o: OrdenDetalle, { recuadro }: Recuadros): Content[] {
               table: {
                 widths: ['*', 70],
                 body: [
-                  [{ text: 'Repuestos', fontSize: 8, color: GRIS }, { text: hayValores ? dinero(suma(repuestos)) : '', fontSize: 8, alignment: 'right' }],
-                  [{ text: 'Mano de obra', fontSize: 8, color: GRIS }, { text: hayValores ? dinero(suma(manoObra)) : '', fontSize: 8, alignment: 'right' }],
+                  filaValor('Repuestos', hayValores ? dinero(suma(repuestos)) : ''),
+                  filaValor('Mano de obra', hayValores ? dinero(suma(manoObra)) : ''),
+                  ...(Number(o.descuento) > 0 ? [filaValor('Descuento', `-${dinero(Number(o.descuento))}`)] : []),
+                  ...(Number(o.ivaPorcentaje) > 0 ? [filaValor(`IVA ${Number(o.ivaPorcentaje)}%`, dinero(Number(o.iva)))] : []),
+                  ...(hayValores && o.ivaPorcentaje === null && o.estado === 'ABIERTA' ? [filaValor('IVA', 'por definir')] : []),
                   [
                     { text: 'TOTAL', bold: true, fontSize: 11, color: ROJO, margin: [0, 2, 0, 0] },
                     { text: hayValores ? dinero(Number(o.total)) : '', bold: true, fontSize: 11, color: ROJO, alignment: 'right', margin: [0, 2, 0, 0] },
@@ -511,6 +518,9 @@ function detalleTrabajos(o: OrdenDetalle, { recuadro }: Recuadros): Content[] {
                 hLineWidth: (i, node) => (i === node.table.body.length - 1 ? 1 : 0),
                 vLineWidth: () => 0,
                 hLineColor: () => ROJO,
+                // Compacto: con descuento e IVA la orden debe seguir entrando en una hoja.
+                paddingTop: () => 0.5,
+                paddingBottom: () => 0.5,
               },
             },
           ], [6, 3, 6, 3]),

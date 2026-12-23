@@ -19,7 +19,7 @@ class EstadisticasController {
 
     const [porMes, topServicios, totales, porMarca] = await Promise.all([
       this.prisma.$queryRaw<{ mes: Date; ordenes: number; total: number }[]>`
-        SELECT date_trunc('month', fecha) AS mes, count(*)::int AS ordenes, coalesce(sum(total), 0)::float AS total
+        SELECT date_trunc('month', fecha) AS mes, count(*)::int AS ordenes, coalesce(sum(total - iva), 0)::float AS total
         FROM ordenes_trabajo
         WHERE fecha BETWEEN ${inicio} AND ${fin} AND estado <> 'ANULADA'
         GROUP BY 1 ORDER BY 1`,
@@ -30,7 +30,7 @@ class EstadisticasController {
         JOIN ordenes_trabajo o ON o.id = oi."ordenId"
         WHERE o.fecha BETWEEN ${inicio} AND ${fin} AND o.estado <> 'ANULADA'
         GROUP BY ts.nombre ORDER BY veces DESC LIMIT 10`,
-      this.prisma.ordenTrabajo.aggregate({ where: rango, _count: true, _sum: { total: true } }),
+      this.prisma.ordenTrabajo.aggregate({ where: rango, _count: true, _sum: { total: true, iva: true } }),
       this.prisma.$queryRaw<{ marca: string; ordenes: number }[]>`
         SELECT coalesce(v.marca, 'Sin marca') AS marca, count(*)::int AS ordenes
         FROM ordenes_trabajo o JOIN vehiculos v ON v.id = o."vehiculoId"
@@ -42,7 +42,8 @@ class EstadisticasController {
       desde: inicio,
       hasta: fin,
       ordenes: totales._count,
-      valorRegistrado: Number(totales._sum.total ?? 0),
+      // Sin IVA: ese dinero no es ingreso del taller.
+      valorRegistrado: Number(totales._sum.total ?? 0) - Number(totales._sum.iva ?? 0),
       porMes,
       topServicios,
       porMarca,

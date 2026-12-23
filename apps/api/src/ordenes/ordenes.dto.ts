@@ -50,6 +50,11 @@ export class CrearOrdenDto {
   @Type(() => ItemOrdenDto)
   items?: ItemOrdenDto[];
 
+  /** Descuento en dólares a toda la orden (antes del IVA). */
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) descuento?: number;
+  /** true = al total se le aumenta el IVA; false = sin IVA. Sin enviar = todavía no se pregunta (o no cambia). */
+  @IsOptional() @IsBoolean() conIva?: boolean;
+
   // Hitos (fecha y hora)
   @IsOptional() @IsDateString() fechaLlegada?: string;
   @IsOptional() @IsDateString() fechaPedidoRepuestos?: string;
@@ -79,6 +84,11 @@ export class CrearOrdenDto {
 }
 
 export class ActualizarOrdenDto extends PartialType(OmitType(CrearOrdenDto, ['vehiculoId', 'entregada'] as const)) {}
+
+export class EntregarOrdenDto {
+  /** Respuesta a "¿con IVA o sin IVA?", si no se eligió antes en la orden. */
+  @IsOptional() @IsBoolean() conIva?: boolean;
+}
 
 export class FirmarOrdenDto {
   /** Trazos del dedo sobre el recuadro de firma. Forma y límites en @taller/shared → validarFirma. */

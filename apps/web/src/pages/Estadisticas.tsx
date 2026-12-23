@@ -100,7 +100,7 @@ export function Estadisticas() {
         <>
           <section className={`grid gap-3 sm:grid-cols-2 ${BODEGA_ACTIVA ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
             <Tile titulo="Órdenes" valor={r.ordenes.toLocaleString('es-EC')} nota={`${nombreMes(desde)} – ${nombreMes(hasta)}`} />
-            <Tile titulo="Valor registrado" valor={dinero(r.valorRegistrado)} nota="suma de los totales de las órdenes" />
+            <Tile titulo="Valor registrado" valor={dinero(r.valorRegistrado)} nota="con descuentos, sin contar el IVA" />
             <Tile titulo="Promedio por orden" valor={dinero(promedio)} nota={mejorMes?.total ? `mejor mes: ${nombreMes(mejorMes.mes, true)}` : '—'} />
             {!BODEGA_ACTIVA ? null : bodega.data && bodega.data.ventaRepuestos > 0 ? (
               <Tile titulo="Ganancia en repuestos de bodega" valor={dinero(bodega.data.gananciaRepuestos)} nota={`sobre ${dinero(bodega.data.ventaRepuestos)} vendidos`} />

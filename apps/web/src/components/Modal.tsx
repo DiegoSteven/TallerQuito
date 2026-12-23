@@ -8,6 +8,7 @@ export function Modal({
   onCerrar,
   onGuardar,
   guardando,
+  bloqueado,
   error,
   textoGuardar = 'Guardar',
   ancho = 'max-w-2xl',
@@ -18,6 +19,8 @@ export function Modal({
   onCerrar: () => void;
   onGuardar: () => void;
   guardando?: boolean;
+  /** Falta un dato: no deja guardar todavía. */
+  bloqueado?: boolean;
   error?: string | null;
   textoGuardar?: string;
   ancho?: string;
@@ -44,7 +47,7 @@ export function Modal({
           <button type="button" className="btn btn-borde" onClick={onCerrar}>
             Cancelar
           </button>
-          <button type="submit" className="btn btn-marca" disabled={guardando}>
+          <button type="submit" className="btn btn-marca" disabled={guardando || bloqueado}>
             {guardando ? 'Guardando…' : textoGuardar}
           </button>
         </div>

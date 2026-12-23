@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { HITOS_ORDEN, intervaloEfectivo, proximoCambio } from '@taller/shared';
+import { calcularTotales, HITOS_ORDEN, intervaloEfectivo, IVA_PORCENTAJE, proximoCambio } from '@taller/shared';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { ElegirIva } from '../components/ElegirIva';
 import { FirmarEnPantalla, VerFirma } from '../components/FirmaCliente';
 import { FotosOrden } from '../components/FotosOrden';
 import { Icono } from '../components/Iconos';
+import { Modal } from '../components/Modal';
 import { Checklist, Combustible, DiagramaCarroceria } from '../components/Recepcion';
 import { abrirPdf, dinero, ESTADOS_ORDEN, fechaHora, formatoNumero, km, textoProximo, type ItemOrden, type Orden } from '../tipos';
 
@@ -70,6 +72,9 @@ export function OrdenDetalle() {
   const { usuario } = useAuth();
   const qc = useQueryClient();
   const [firmando, setFirmando] = useState(false);
+  /** Ventana de entrega: pregunta el IVA cuando la orden todavía no lo tiene. */
+  const [entregando, setEntregando] = useState(false);
+  const [conIva, setConIva] = useState<boolean | null>(null);
   const { data: o, isLoading, error } = useQuery({ queryKey: ['orden', id], queryFn: () => api<Orden>(`/ordenes/${id}`) });
 
   const accion = useMutation({
@@ -77,6 +82,14 @@ export function OrdenDetalle() {
       api<Orden>(`/ordenes/${id}${ruta}`, { method: cuerpo ? 'PATCH' : 'POST', body: cuerpo ? JSON.stringify(cuerpo) : undefined }),
     onSuccess: () => qc.invalidateQueries(),
     onError: (e: Error) => alert(e.message),
+  });
+
+  const entregar = useMutation({
+    mutationFn: () => api<Orden>(`/ordenes/${id}/entregar`, { method: 'POST', body: JSON.stringify({ conIva }) }),
+    onSuccess: () => {
+      setEntregando(false);
+      return qc.invalidateQueries();
+    },
   });
 
   if (isLoading) return <p className="text-sm text-slate-500">Cargando…</p>;
@@ -89,6 +102,11 @@ export function OrdenDetalle() {
   const repuestos = o.items.filter((i) => i.tipo === 'REPUESTO');
   const manoObra = o.items.filter((i) => i.tipo === 'MANO_OBRA');
   const suma = (l: ItemOrden[]) => l.reduce((s, i) => s + Number(i.cantidad) * Number(i.precioUnitario), 0);
+  const totales = calcularTotales(
+    o.items.map((i) => ({ cantidad: Number(i.cantidad), precioUnitario: Number(i.precioUnitario) })),
+    Number(o.descuento),
+    conIva ? IVA_PORCENTAJE : 0,
+  );
   const firma = o.firmas.at(0);
   const estado = ESTADOS_ORDEN[o.estado];
   const ahora = () => new Date().toISOString();
@@ -167,6 +185,27 @@ export function OrdenDetalle() {
 
       {firmando && <FirmarEnPantalla orden={o} onCerrar={() => setFirmando(false)} />}
 
+      {entregando && (
+        <Modal
+          titulo="Entregar vehículo"
+          subtitulo="¿Los valores van con IVA o sin IVA?"
+          textoGuardar="Entregar"
+          ancho="max-w-md"
+          guardando={entregar.isPending}
+          bloqueado={conIva === null}
+          error={entregar.error?.message}
+          onCerrar={() => setEntregando(false)}
+          onGuardar={() => conIva !== null && entregar.mutate()}
+        >
+          <ElegirIva valor={conIva} onChange={setConIva} porcentaje={IVA_PORCENTAJE} />
+          <p className="mt-4 flex justify-between font-display text-lg font-black text-marca">
+            <span>Total</span>
+            <span>{conIva === null ? '—' : dinero(totales.total)}</span>
+          </p>
+          <p className="mt-2 text-sm text-slate-500">La orden se cierra y queda en el historial.</p>
+        </Modal>
+      )}
+
       {firma && (
         <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
           <div className="rounded-xl bg-white p-2">
@@ -210,8 +249,15 @@ export function OrdenDetalle() {
               ? h.clave === 'fechaEntrega'
                 ? {
                     texto: 'Entregar al cliente',
-                    hacer: () =>
-                      confirm('¿Entregar el vehículo? La orden se cierra y queda en el historial.') && accion.mutate({ ruta: '/entregar' }),
+                    hacer: () => {
+                      // Sin trabajos no se puede entregar: que responda la API, sin preguntar antes el IVA.
+                      if (o.ivaPorcentaje === null && o.items.length) {
+                        entregar.reset();
+                        setConIva(null);
+                        return setEntregando(true);
+                      }
+                      if (confirm('¿Entregar el vehículo? La orden se cierra y queda en el historial.')) accion.mutate({ ruta: '/entregar' });
+                    },
                   }
                 : h.clave !== 'fechaLlegada'
                   ? { texto: 'Marcar ahora', hacer: () => accion.mutate({ ruta: '', cuerpo: { [h.clave]: ahora() } }) }
@@ -321,6 +367,15 @@ export function OrdenDetalle() {
             </>
           ) : (
             <span className="text-sm text-slate-400">Sin observaciones.</span>
+          )}
+        </div>
+        <div className="space-y-0.5 text-right text-sm text-slate-600">
+          <div>Subtotal {dinero(totales.subtotal)}</div>
+          {Number(o.descuento) > 0 && <div>Descuento -{dinero(o.descuento)}</div>}
+          {o.ivaPorcentaje !== null ? (
+            <div>{Number(o.ivaPorcentaje) > 0 ? `IVA ${Number(o.ivaPorcentaje)}% ${dinero(o.iva)}` : 'Sin IVA'}</div>
+          ) : (
+            abierta && <div className="font-semibold text-amber-700">IVA por definir</div>
           )}
         </div>
         <div className="rounded-xl bg-marca px-5 py-3 text-right text-white shadow-lg shadow-marca/20">

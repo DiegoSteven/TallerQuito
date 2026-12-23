@@ -120,6 +120,12 @@ model OrdenTrabajo {
   kilometraje   Int
   motivo        String?
   observaciones String?
+  /// Descuento en dólares a toda la orden; se resta antes del IVA.
+  descuento     Decimal     @default(0) @db.Decimal(10, 2)
+  /// null = todavía no se pregunta, 0 = sin IVA, 15 = más IVA. Se guarda por orden por si cambia la tarifa.
+  ivaPorcentaje Decimal?    @db.Decimal(5, 2)
+  iva           Decimal     @default(0) @db.Decimal(10, 2)
+  /// Lo que paga el cliente: repuestos + mano de obra − descuento + IVA
   total         Decimal     @default(0) @db.Decimal(10, 2)
   /// ABIERTA: el carro está en el taller. CERRADA: entregado. Las importadas de papel entran CERRADAS.
   estado        EstadoOrden @default(CERRADA)
