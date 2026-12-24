@@ -1,5 +1,5 @@
 /**
- * Avisos al cliente por WhatsApp: trabajos que quedaron pendientes y mantenimientos que le tocan.
+ * Avisos al cliente por WhatsApp: trabajos que quedaron pendientes.
  * El sistema solo arma el enlace con el mensaje escrito; quien lo envía es una persona del taller.
  */
 import { TALLER } from './taller';
@@ -35,18 +35,14 @@ export interface DatosAviso {
   trabajos: string[];
 }
 
-function mensaje({ cliente, vehiculo: v, trabajos }: DatosAviso, motivo: string): string {
+export function mensajePendientes({ cliente, vehiculo: v, trabajos }: DatosAviso): string {
   const carro = [v.marca, v.modelo].filter(Boolean).join(' ') || 'vehículo';
   return [
     `Hola ${cliente.trim()}, le saluda ${TALLER.nombreCorto}.`,
-    `A su ${carro} (${v.placa}) ${motivo}:`,
+    `A su ${carro} (${v.placa}) le quedó pendiente:`,
     ...trabajos.map((t) => `• ${t}`),
     '',
     '¿Le agendamos un turno?',
     `Puede revisarlo aquí: ${enlaceConsulta(v.placa)}`,
   ].join('\n');
 }
-
-export const mensajePendientes = (d: DatosAviso) => mensaje(d, 'le quedó pendiente');
-export const mensajeMantenimiento = (d: DatosAviso, pronto = false) =>
-  mensaje(d, pronto ? 'pronto le toca el mantenimiento de' : 'ya le toca el mantenimiento de');

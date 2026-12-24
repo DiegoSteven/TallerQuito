@@ -4,6 +4,7 @@ import { Layout } from './components/Layout';
 import { Login } from './pages/Login';
 import { Inicio } from './pages/Inicio';
 import { FichaVehiculo } from './pages/FichaVehiculo';
+import { Pendientes } from './pages/Pendientes';
 import { Recordatorios } from './pages/Recordatorios';
 import { OrdenForm } from './pages/OrdenForm';
 import { OrdenDetalle } from './pages/OrdenDetalle';
@@ -39,6 +40,7 @@ export function App() {
       <Route element={<Layout />}>
         <Route index element={<Inicio />} />
         <Route path="vehiculos/:id" element={<FichaVehiculo />} />
+        <Route path="pendientes" element={<Pendientes />} />
         <Route path="recordatorios" element={<Recordatorios />} />
         <Route path="ordenes" element={<Ordenes />} />
         <Route path="ordenes/nueva" element={<OrdenForm />} />

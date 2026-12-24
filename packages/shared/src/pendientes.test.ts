@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { celularWhatsapp, enlaceWhatsapp, mensajeMantenimiento, mensajePendientes } from './pendientes';
+import { celularWhatsapp, enlaceWhatsapp, mensajePendientes } from './pendientes';
 
 test('convierte los celulares a formato internacional', () => {
   for (const t of ['0995396039', '099 539 6039', '995396039', '+593 99 539 6039', '593995396039', '+593 0995396039']) {
@@ -35,8 +35,7 @@ test('el mensaje lleva cliente, vehículo, trabajos y el enlace de consulta', ()
   assert.equal(url.searchParams.get('text'), m);
 });
 
-test('mantenimiento: ya le toca o pronto; sin marca ni modelo dice "vehículo"', () => {
+test('sin marca ni modelo dice "vehículo"', () => {
   const sinModelo = { ...datos, vehiculo: { placa: 'PBA-1234', marca: null, modelo: null } };
-  assert.match(mensajeMantenimiento(sinModelo), /A su vehículo \(PBA-1234\) ya le toca/);
-  assert.match(mensajeMantenimiento(datos, true), /pronto le toca/);
+  assert.match(mensajePendientes(sinModelo), /A su vehículo \(PBA-1234\) le quedó pendiente/);
 });

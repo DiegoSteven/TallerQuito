@@ -6,7 +6,8 @@ import { useAuth } from '../auth';
 import { Icono } from '../components/Iconos';
 import { BODEGA_ACTIVA } from '@taller/shared';
 import { cantidad, ESTADOS_STOCK, type Producto } from '../tipos';
-import { TablaRecordatorios, usePendientes, type FilaRecordatorio } from './Recordatorios';
+import { usePendientes } from './Pendientes';
+import { TablaRecordatorios, type FilaRecordatorio } from './Recordatorios';
 import { ListaOrdenes, useOrdenes } from './Ordenes';
 
 interface VehiculoBusqueda {
@@ -125,11 +126,11 @@ export function Inicio() {
         </Link>
 
         <Link
-          to="/recordatorios"
+          to="/pendientes"
           className="card group flex items-center gap-4 p-5 transition hover:-translate-y-0.5 hover:border-marca/30"
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <Icono nombre="ordenes" className="h-6 w-6" />
+            <Icono nombre="inventario" className="h-6 w-6" />
           </span>
           <div>
             <div className="font-display text-2xl font-black leading-none text-tinta">
@@ -141,7 +142,7 @@ export function Inicio() {
         </Link>
 
         <Link
-          to="/recordatorios?ver=mantenimientos"
+          to="/recordatorios"
           className="card group flex items-center gap-4 p-5 transition hover:-translate-y-0.5 hover:border-marca/30"
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
@@ -155,7 +156,7 @@ export function Inicio() {
         </Link>
 
         <Link
-          to="/recordatorios?ver=mantenimientos"
+          to="/recordatorios"
           className="card group flex items-center gap-4 p-5 transition hover:-translate-y-0.5 hover:border-marca/30"
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
@@ -246,7 +247,7 @@ export function Inicio() {
               <p className="text-xs text-slate-500">Según el catálogo y el kilometraje de cada vehículo.</p>
             </div>
           </div>
-          <Link to="/recordatorios?ver=mantenimientos" className="btn btn-borde btn-sm">
+          <Link to="/recordatorios" className="btn btn-borde btn-sm">
             Ver todos
             <Icono nombre="flecha" className="h-3.5 w-3.5" />
           </Link>

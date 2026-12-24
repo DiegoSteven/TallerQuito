@@ -22,6 +22,7 @@ const GRUPOS: { titulo: string; oculto?: boolean; items: ItemMenu[] }[] = [
     items: [
       { to: '/', icono: 'inicio', texto: 'Inicio', fin: true },
       { to: '/ordenes', icono: 'ordenes', texto: 'Órdenes' },
+      { to: '/pendientes', icono: 'inventario', texto: 'Trabajos pendientes' },
       { to: '/recordatorios', icono: 'recordatorios', texto: 'Recordatorios' },
       { to: '/vehiculos', icono: 'vehiculo', texto: 'Vehículos' },
       { to: '/clientes', icono: 'clientes', texto: 'Clientes' },
@@ -57,6 +58,7 @@ function tituloDeRuta(ruta: string): string {
   if (ruta.startsWith('/ordenes/') && ruta !== '/ordenes') return 'Orden de trabajo';
   if (ruta.startsWith('/vehiculos/')) return 'Ficha del vehículo';
   if (ruta.startsWith('/ordenes')) return 'Órdenes de trabajo';
+  if (ruta.startsWith('/pendientes')) return 'Trabajos pendientes';
   if (ruta.startsWith('/recordatorios')) return 'Recordatorios';
   if (ruta.startsWith('/vehiculos')) return 'Vehículos';
   if (ruta.startsWith('/clientes')) return 'Clientes';
