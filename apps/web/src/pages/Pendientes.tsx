@@ -160,7 +160,7 @@ export function Pendientes() {
                           disabled={marcar.isPending}
                           onClick={() => marcar.mutate({ trabajo: t, hecho: true })}
                         >
-                          Ya se hizo
+                          Marcar como hecho
                         </button>
                       )}
                     </li>

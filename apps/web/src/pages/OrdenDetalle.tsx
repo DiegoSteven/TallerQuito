@@ -84,12 +84,6 @@ export function OrdenDetalle() {
     onError: (e: Error) => alert(e.message),
   });
 
-  const marcar = useMutation({
-    mutationFn: (p: { id: number; hecho: boolean }) => api(`/pendientes/${p.id}`, { method: 'PATCH', body: JSON.stringify({ hecho: p.hecho }) }),
-    onSuccess: () => qc.invalidateQueries(),
-    onError: (e: Error) => alert(e.message),
-  });
-
   const entregar = useMutation({
     mutationFn: () => api<Orden>(`/ordenes/${id}/entregar`, { method: 'POST', body: JSON.stringify({ conIva }) }),
     onSuccess: () => {
@@ -375,11 +369,6 @@ export function OrdenDetalle() {
                     Hecho {fechaHora(p.hechoEn)}
                     {p.hechoPor ? ` · ${p.hechoPor.nombre}` : ''}
                   </span>
-                )}
-                {usuario?.rol !== 'MECANICO' && o.estado !== 'ANULADA' && (
-                  <button type="button" className="btn btn-borde btn-sm" disabled={marcar.isPending} onClick={() => marcar.mutate({ id: p.id, hecho: !p.hechoEn })}>
-                    {p.hechoEn ? 'Deshacer' : 'Ya se hizo'}
-                  </button>
                 )}
               </li>
             ))}
