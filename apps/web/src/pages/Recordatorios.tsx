@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import type { Recordatorio } from '@taller/shared';
+import { mensajeMantenimiento, type Recordatorio } from '@taller/shared';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { BotonWhatsApp } from '../components/BotonWhatsApp';
 import { EstadoServicio } from '../components/Estado';
 import { Icono } from '../components/Iconos';
 
@@ -38,13 +39,14 @@ export function TablaRecordatorios({ filas }: { filas: FilaRecordatorio[] }) {
             <th>Último</th>
             <th>Estado</th>
             <th>Teléfono</th>
+            <th>Avisar</th>
           </tr>
         </thead>
         <tbody>
           {filas.map((f) => (
             <tr key={`${f.vehiculo.id}-${f.tipoServicio.id}`} className="fila">
               <td>
-                <Link to={`/vehiculos/${f.vehiculo.id}`} className="placa text-sm">
+                <Link to={`/vehiculos/${f.vehiculo.id}`} className="placa whitespace-nowrap text-sm">
                   {f.vehiculo.placa}
                 </Link>
               </td>
@@ -57,6 +59,12 @@ export function TablaRecordatorios({ filas }: { filas: FilaRecordatorio[] }) {
                 <EstadoServicio r={f.recordatorio} />
               </td>
               <td className="whitespace-nowrap text-slate-500">{f.cliente.telefono ?? '—'}</td>
+              <td>
+                <BotonWhatsApp
+                  telefono={f.cliente.telefono}
+                  mensaje={mensajeMantenimiento({ cliente: f.cliente.nombre, vehiculo: f.vehiculo, servicio: f.tipoServicio.nombre, leToca: f.recordatorio.estado === 'LE_TOCA' })}
+                />
+              </td>
             </tr>
           ))}
         </tbody>

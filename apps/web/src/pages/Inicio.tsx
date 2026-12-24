@@ -6,6 +6,7 @@ import { useAuth } from '../auth';
 import { Icono } from '../components/Iconos';
 import { BODEGA_ACTIVA } from '@taller/shared';
 import { cantidad, ESTADOS_STOCK, type Producto } from '../tipos';
+import { Notificaciones } from '../components/Notificaciones';
 import { usePendientes } from './Pendientes';
 import { TablaRecordatorios, type FilaRecordatorio } from './Recordatorios';
 import { ListaOrdenes, useOrdenes } from './Ordenes';
@@ -106,6 +107,8 @@ export function Inicio() {
           </div>
         </div>
       </section>
+
+      <Notificaciones invitacion />
 
       {/* Indicadores rápidos */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

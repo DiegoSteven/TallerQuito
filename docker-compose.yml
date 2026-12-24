@@ -44,6 +44,10 @@ services:
       CORS_ORIGENES: ${CORS_ORIGENES:-}
       # Cloudflare Pages: al guardar en "Mantenimiento web" se reconstruye la landing
       LANDING_DEPLOY_HOOK: ${LANDING_DEPLOY_HOOK:-}
+      # Opcional: la alerta diaria también por Telegram (vacío = solo notificación web)
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_IDS: ${TELEGRAM_CHAT_IDS:-}
+      APP_URL: https://${APP_DOMAIN}
     volumes:
       # Fotos subidas desde "Mantenimiento web": sobreviven a reconstruir la imagen
       - uploads:/app/uploads

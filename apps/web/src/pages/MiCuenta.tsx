@@ -2,6 +2,7 @@ import { ROL_ETIQUETA } from '@taller/shared';
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { Notificaciones } from '../components/Notificaciones';
 
 /** Cada persona cambia su propia contraseña (pide la actual). */
 export function MiCuenta() {
@@ -35,6 +36,8 @@ export function MiCuenta() {
           Usuario <b className="font-mono">{usuario?.usuario}</b> · {usuario ? ROL_ETIQUETA[usuario.rol] : ''}
         </p>
       </header>
+
+      <Notificaciones />
 
       <form onSubmit={enviar} className="card space-y-4 p-6">
         <h2 className="card-title">Cambiar contraseña</h2>

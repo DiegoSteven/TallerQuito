@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { claveBusquedaPlaca, enlaceWhatsapp, mensajePendientes } from '@taller/shared';
+import { claveBusquedaPlaca, mensajePendientes } from '@taller/shared';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import { Icono, IconoWhatsApp } from '../components/Iconos';
+import { BotonWhatsApp } from '../components/BotonWhatsApp';
+import { Icono } from '../components/Iconos';
 import { fechaCorta, formatoNumero, type EstadoOrden } from '../tipos';
 
 interface ClienteAviso {
@@ -27,24 +28,6 @@ interface GrupoPendientes {
 export const usePendientes = () => useQuery({ queryKey: ['pendientes'], queryFn: () => api<GrupoPendientes[]>('/pendientes') });
 
 const nombreCarro = (v: { marca: string | null; modelo: string | null }) => [v.marca, v.modelo].filter(Boolean).join(' ') || '—';
-
-/** Abre el chat del cliente con el mensaje escrito; la persona lo revisa y lo envía. */
-function BotonWhatsApp({ telefono, mensaje }: { telefono: string | null; mensaje: string }) {
-  const enlace = enlaceWhatsapp(telefono, mensaje);
-  if (!enlace) {
-    return (
-      <button type="button" disabled className="btn btn-borde btn-sm whitespace-nowrap" title="Agregue el celular en la ficha del cliente">
-        Sin celular
-      </button>
-    );
-  }
-  return (
-    <a href={enlace} target="_blank" rel="noreferrer" className="btn btn-sm whitespace-nowrap bg-emerald-700 text-white hover:bg-emerald-800">
-      <IconoWhatsApp className="h-4 w-4" />
-      WhatsApp
-    </a>
-  );
-}
 
 function NadaPendiente({ texto }: { texto: string }) {
   return (

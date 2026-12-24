@@ -46,6 +46,7 @@ model Usuario {
   firmasAnuladas      FirmaOrden[]           @relation("FirmaAnuladaPor")
   fotosSubidas        FotoOrden[]
   pendientesHechos    TrabajoPendiente[]
+  suscripcionesPush   SuscripcionPush[]
 
   @@map("usuarios")
 }
@@ -182,6 +183,29 @@ model TrabajoPendiente {
   @@index([ordenId])
   @@index([hechoEn])
   @@map("trabajos_pendientes")
+}
+
+/// Navegador o celular que activó las notificaciones. Un usuario puede tener varios.
+model SuscripcionPush {
+  endpoint  String   @id
+  p256dh    String
+  auth      String
+  usuarioId Int
+  creadoEn  DateTime @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("suscripciones_push")
+}
+
+/// Par de claves (VAPID) con que la API firma las notificaciones. Una sola fila, se crea sola.
+model ClavePush {
+  id      Int    @id @default(1)
+  publica String
+  privada String
+
+  @@map("claves_push")
 }
 
 /// Firma del cliente en pantalla, al dejar el vehículo. Mientras esté vigente, la recepción no se puede cambiar.

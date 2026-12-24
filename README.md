@@ -47,6 +47,7 @@ apps/
       ordenes/        órdenes: recepción, ítems, hitos, entrega y PDF para firmar (orden-pdf.ts)
       recordatorios/  "le toca" / "pronto" por km estimado o fecha
       pendientes/     trabajos pendientes por vehículo y consulta pública por placa (landing)
+      avisos/         alerta diaria al taller: notificación web y, opcional, Telegram
       estadisticas/   órdenes por mes, servicios y marcas
       reportes/       PDF del historial
       importaciones/  plantilla Excel (+ importación, semana 5)
@@ -203,6 +204,26 @@ sudo bash infra/servidor-respaldos.sh "<llave pública de la PC del taller>"   #
 - **Respaldos:** cada 6 h en el VPS (28 recientes, 4 semanales y 12 mensuales) y uno "antes-de-desplegar" en cada despliegue. La **PC del taller** los descarga 3 veces al día por SFTP de solo lectura, sin nube (`infra/servidor-respaldos.sh` y `infra/pc-taller/LEEME.md`).
 - **Fotos de la landing:** viven en el volumen `uploads`, se sirven en `/api/uploads/` y van con los respaldos (`fotos/`). Para devolverlas: `docker compose cp /srv/respaldos/datos/fotos/. api:/app/uploads/`.
 - **Prueba de restauración mensual** en una base temporal (está incluida en el mantenimiento).
+
+## Alertas al taller
+
+Cada mañana a las 8:00 el sistema recuerda al taller todo lo que **sigue** por avisar: mantenimientos ("pronto" y "le toca") y
+trabajos pendientes de carros ya entregados. Se repite cada día hasta que el trabajo se marque como
+hecho o el mantenimiento se registre en una orden. Si no hay nada, no envía nada. No lleva nombres ni teléfonos de clientes.
+Al cliente le escribe una persona con el botón de WhatsApp de Recordatorios o Trabajos pendientes.
+
+**Notificación web (principal).** No hay nada que configurar en el servidor. Cada persona (dueño o recepción) entra al sistema en su
+equipo y toca **Activar** en Inicio o en Mi cuenta; llega una de prueba. En iPhone primero hay que agregar el sistema a la pantalla de
+inicio.
+
+**Telegram (opcional, además de la web):**
+
+1. En Telegram, escribir a **@BotFather** → `/newbot` y copiar el token en el `.env` como `TELEGRAM_BOT_TOKEN`.
+2. Quien recibirá las alertas abre el bot y toca **Iniciar**.
+3. `docker compose up -d api` y `docker compose exec api node prisma/telegram.js`: muestra el número de su chat.
+4. Ponerlo en `TELEGRAM_CHAT_IDS`, repetir el paso 3 y confirmar que llega la prueba.
+
+El token es secreto: quien lo tenga controla el bot. Si se filtra, se cambia en @BotFather con `/revoke`.
 
 ## Pendiente según el cronograma
 

@@ -138,5 +138,6 @@ class ConsultaController {
   imports: [RecordatoriosModule],
   controllers: [PendientesController, ConsultaController],
   providers: [PendientesService],
+  exports: [PendientesService],
 })
 export class PendientesModule {}
