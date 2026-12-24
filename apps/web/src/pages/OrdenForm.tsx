@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BODEGA_ACTIVA, calcularTotales, IVA_PORCENTAJE, normalizarPlaca, validarDescuento, proximoCambio, type Carroceria, type ChecklistRecepcion, type MarcaDanio, type TipoDanio } from '@taller/shared';
+import { BODEGA_ACTIVA, calcularTotales, IVA_PORCENTAJE, normalizarPlaca, PENDIENTE_LARGO_MAX, PENDIENTES_MAX, validarDescuento, proximoCambio, type Carroceria, type ChecklistRecepcion, type MarcaDanio, type TipoDanio } from '@taller/shared';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
@@ -84,6 +84,13 @@ const filaDeBodega = (p: Producto): FilaItem => ({
   precioUnitario: Number(p.precioVenta) ? String(Number(p.precioVenta)) : '',
   producto: { id: p.id, nombre: p.nombre, unidad: p.unidad, stock: Number(p.stock) },
 });
+interface FilaPendiente {
+  clave: number;
+  /** Sin id = todavía no se guarda. */
+  id?: number;
+  descripcion: string;
+}
+const pendienteNuevo = (p?: { id: number; descripcion: string }): FilaPendiente => ({ clave: ++contador, id: p?.id, descripcion: p?.descripcion ?? '' });
 const valorFila = (f: FilaItem) => (aNumero(f.cantidad) || 0) * (aNumero(f.precioUnitario) || 0);
 const cantidadesPorProducto = (items: ItemOrden[]) => {
   const m = new Map<number, number>();
@@ -137,6 +144,7 @@ export function OrdenForm() {
   const [kilometraje, setKilometraje] = useState('');
   const [motivo, setMotivo] = useState('');
   const [observaciones, setObservaciones] = useState('');
+  const [pendientes, setPendientes] = useState<FilaPendiente[]>(() => [pendienteNuevo()]);
   const [fechaLlegada, setFechaLlegada] = useState(aInputFechaHora(new Date().toISOString()));
   const [fechaPedido, setFechaPedido] = useState('');
   const [fechaLlegadaRep, setFechaLlegadaRep] = useState('');
@@ -182,6 +190,8 @@ export function OrdenForm() {
         setKilometraje(String(o.kilometraje));
         setMotivo(o.motivo ?? '');
         setObservaciones(o.observaciones ?? '');
+        const sinHacer = o.pendientes.filter((p) => !p.hechoEn);
+        setPendientes(sinHacer.length ? sinHacer.map(pendienteNuevo) : [pendienteNuevo()]);
         setFechaLlegada(aInputFechaHora(o.fechaLlegada));
         setFechaPedido(aInputFechaHora(o.fechaPedidoRepuestos));
         setFechaLlegadaRep(aInputFechaHora(o.fechaLlegadaRepuestos));
@@ -298,6 +308,7 @@ export function OrdenForm() {
               danios,
             }),
         observaciones: observaciones.trim() || undefined,
+        pendientes: pendientes.filter((p) => p.descripcion.trim()).map((p) => ({ id: p.id, descripcion: p.descripcion.trim() })),
         fechaLlegada: deInputFechaHora(fechaLlegada) ?? undefined,
         fechaPedidoRepuestos: deInputFechaHora(fechaPedido),
         fechaLlegadaRepuestos: deInputFechaHora(fechaLlegadaRep),
@@ -720,6 +731,44 @@ export function OrdenForm() {
               </div>
             </dl>
           </div>
+        </Tarjeta>
+
+        <Tarjeta titulo="Trabajos pendientes">
+          <p className="mb-3 text-sm text-slate-500">Lo que el vehículo necesita y no se hizo hoy, uno por renglón. El cliente lo ve en la web al consultar su placa.</p>
+          <div className="space-y-2">
+            {pendientes.map((p, i) => (
+              <div key={p.clave} className="flex items-center gap-2">
+                <input
+                  className={INPUT}
+                  aria-label={`Trabajo pendiente ${i + 1}`}
+                  placeholder="Ej: Cambiar llantas"
+                  maxLength={PENDIENTE_LARGO_MAX}
+                  autoFocus={i > 0 && !p.id && !p.descripcion}
+                  value={p.descripcion}
+                  onChange={(e) => setPendientes(pendientes.map((x) => (x.clave === p.clave ? { ...x, descripcion: e.target.value } : x)))}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    e.preventDefault(); // Enter agrega otro renglón; no guarda la orden
+                    if (p.descripcion.trim() && i === pendientes.length - 1 && pendientes.length < PENDIENTES_MAX) setPendientes([...pendientes, pendienteNuevo()]);
+                  }}
+                />
+                <button
+                  type="button"
+                  aria-label="Quitar"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-700"
+                  onClick={() => setPendientes(pendientes.length > 1 ? pendientes.filter((x) => x.clave !== p.clave) : [pendienteNuevo()])}
+                >
+                  <Icono nombre="cerrar" className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+          {pendientes.length < PENDIENTES_MAX && (
+            <button type="button" className="btn btn-borde btn-sm mt-3" onClick={() => setPendientes([...pendientes, pendienteNuevo()])}>
+              <Icono nombre="mas" className="h-3.5 w-3.5" />
+              Agregar
+            </button>
+          )}
         </Tarjeta>
 
         <Tarjeta titulo="Observaciones">

@@ -1,6 +1,7 @@
 import { OmitType, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -11,13 +12,15 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Matches,
   Max,
+  MaxLength,
   Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
 import { EstadoOrden, TipoItem } from '@prisma/client';
-import { CARROCERIAS, COMBUSTIBLE_MAX, type ChecklistRecepcion, type MarcaDanio, type TrazosFirma } from '@taller/shared';
+import { CARROCERIAS, COMBUSTIBLE_MAX, PENDIENTE_LARGO_MAX, PENDIENTES_MAX, type ChecklistRecepcion, type MarcaDanio, type TrazosFirma } from '@taller/shared';
 import { BusquedaDto } from '../common/paginacion.dto';
 
 export class ItemOrdenDto {
@@ -34,6 +37,15 @@ export class ItemOrdenDto {
   @IsOptional() @IsInt() @Min(1) intervaloMeses?: number | null;
 }
 
+export class PendienteOrdenDto {
+  /** Sin id = pendiente nuevo. */
+  @IsOptional() @IsInt() id?: number;
+  @IsString()
+  @Matches(/\S/, { message: 'Escriba el trabajo pendiente' })
+  @MaxLength(PENDIENTE_LARGO_MAX, { message: `Cada trabajo pendiente puede tener hasta ${PENDIENTE_LARGO_MAX} letras` })
+  descripcion: string;
+}
+
 export class CrearOrdenDto {
   @IsInt() vehiculoId: number;
   /** Día de la orden. Si no se envía, se toma el de la llegada o el de hoy. */
@@ -43,6 +55,14 @@ export class CrearOrdenDto {
   /** Lo que pide el cliente ("suena el motor", "mantenimiento 100 mil"). */
   @IsOptional() @IsString() motivo?: string;
   @IsOptional() @IsString() observaciones?: string;
+
+  /** Lo que el vehículo necesita y no se hizo en esta orden. Al editar: la lista completa de los que siguen pendientes. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(PENDIENTES_MAX, { message: `Máximo ${PENDIENTES_MAX} trabajos pendientes por orden` })
+  @ValidateNested({ each: true })
+  @Type(() => PendienteOrdenDto)
+  pendientes?: PendienteOrdenDto[];
 
   @IsOptional()
   @IsArray()

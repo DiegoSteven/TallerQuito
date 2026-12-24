@@ -27,6 +27,7 @@ interface Historial {
     kilometraje: number;
     motivo: string | null;
     observaciones: string | null;
+    pendientes: { id: number; descripcion: string; hechoEn: string | null }[];
     total: string;
     mecanico: { nombre: string } | null;
     items: { id: number; descripcion: string; tipoServicio: { nombre: string } | null }[];
@@ -191,6 +192,11 @@ export function FichaVehiculo() {
                         </li>
                       ))}
                     </ul>
+                  )}
+                  {o.pendientes.some((p) => !p.hechoEn) && (
+                    <p className="mt-1.5 text-sm font-semibold text-amber-800">
+                      Pendiente: {o.pendientes.filter((p) => !p.hechoEn).map((p) => p.descripcion).join(' · ')}
+                    </p>
                   )}
                   {o.observaciones && <p className="mt-1.5 text-xs italic text-slate-500">{o.observaciones}</p>}
                 </div>

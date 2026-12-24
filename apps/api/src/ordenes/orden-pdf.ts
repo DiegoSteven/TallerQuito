@@ -463,6 +463,7 @@ function detalleTrabajos(o: OrdenDetalle, { recuadro }: Recuadros): Content[] {
   const suma = (l: typeof o.items) => l.reduce((s, i) => s + Number(i.cantidad) * Number(i.precioUnitario), 0);
   const filas = Math.max(4, repuestos.length, manoObra.length);
   const hayValores = o.items.length > 0;
+  const pendientes = o.pendientes.filter((p) => !p.hechoEn);
   const ANCHO_TOTAL = 190;
   const filaValor = (titulo: string, valor: string): TableCell[] => [
     { text: titulo, fontSize: 8, color: GRIS },
@@ -489,12 +490,21 @@ function detalleTrabajos(o: OrdenDetalle, { recuadro }: Recuadros): Content[] {
       columns: [
         {
           width: '*',
-          stack: o.observaciones
-            ? [
-                { text: 'OBSERVACIONES', fontSize: 6.5, bold: true, color: GRIS },
-                { text: o.observaciones, fontSize: 8, margin: [0, 1, 10, 0] },
-              ]
-            : [],
+          stack: [
+            // En línea (no uno por renglón) para que la orden siga entrando en una hoja.
+            ...(pendientes.length
+              ? [
+                  { text: 'TRABAJOS PENDIENTES', fontSize: 6.5, bold: true, color: ROJO },
+                  { text: pendientes.map((p) => p.descripcion).join('  ·  '), fontSize: 8, margin: [0, 1, 10, 3] as [number, number, number, number] },
+                ]
+              : []),
+            ...(o.observaciones
+              ? [
+                  { text: 'OBSERVACIONES', fontSize: 6.5, bold: true, color: GRIS },
+                  { text: o.observaciones, fontSize: 8, margin: [0, 1, 10, 0] as [number, number, number, number] },
+                ]
+              : []),
+          ],
         },
         {
           width: ANCHO_TOTAL,

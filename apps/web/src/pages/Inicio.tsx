@@ -6,7 +6,7 @@ import { useAuth } from '../auth';
 import { Icono } from '../components/Iconos';
 import { BODEGA_ACTIVA } from '@taller/shared';
 import { cantidad, ESTADOS_STOCK, type Producto } from '../tipos';
-import { TablaRecordatorios, type FilaRecordatorio } from './Recordatorios';
+import { TablaRecordatorios, usePendientes, type FilaRecordatorio } from './Recordatorios';
 import { ListaOrdenes, useOrdenes } from './Ordenes';
 
 interface VehiculoBusqueda {
@@ -44,6 +44,8 @@ export function Inicio() {
     queryKey: ['recordatorios'],
     queryFn: () => api<FilaRecordatorio[]>('/recordatorios'),
   });
+
+  const pendientes = usePendientes();
 
   // Bodega: solo aparece si hay algo que comprar (mientras el taller no use la bodega, no estorba).
   const comprar = useQuery({
@@ -105,7 +107,7 @@ export function Inicio() {
       </section>
 
       {/* Indicadores rápidos */}
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Link
           to="/ordenes"
           className="card group flex items-center gap-4 p-5 transition hover:-translate-y-0.5 hover:border-marca/30"
@@ -126,6 +128,22 @@ export function Inicio() {
           to="/recordatorios"
           className="card group flex items-center gap-4 p-5 transition hover:-translate-y-0.5 hover:border-marca/30"
         >
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <Icono nombre="ordenes" className="h-6 w-6" />
+          </span>
+          <div>
+            <div className="font-display text-2xl font-black leading-none text-tinta">
+              {pendientes.data ? pendientes.data.reduce((n, g) => n + g.trabajos.length, 0) : '—'}
+            </div>
+            <div className="mt-1 text-sm text-slate-500">Trabajos pendientes</div>
+          </div>
+          <Icono nombre="flecha" className="ml-auto h-4 w-4 text-slate-300 transition group-hover:text-marca" />
+        </Link>
+
+        <Link
+          to="/recordatorios?ver=mantenimientos"
+          className="card group flex items-center gap-4 p-5 transition hover:-translate-y-0.5 hover:border-marca/30"
+        >
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
             <Icono nombre="recordatorios" className="h-6 w-6" />
           </span>
@@ -137,7 +155,7 @@ export function Inicio() {
         </Link>
 
         <Link
-          to="/recordatorios"
+          to="/recordatorios?ver=mantenimientos"
           className="card group flex items-center gap-4 p-5 transition hover:-translate-y-0.5 hover:border-marca/30"
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
@@ -228,7 +246,7 @@ export function Inicio() {
               <p className="text-xs text-slate-500">Según el catálogo y el kilometraje de cada vehículo.</p>
             </div>
           </div>
-          <Link to="/recordatorios" className="btn btn-borde btn-sm">
+          <Link to="/recordatorios?ver=mantenimientos" className="btn btn-borde btn-sm">
             Ver todos
             <Icono nombre="flecha" className="h-3.5 w-3.5" />
           </Link>

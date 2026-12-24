@@ -15,6 +15,7 @@ import { VehiculosModule } from './vehiculos/vehiculos.module';
 import { TiposServicioModule } from './tipos-servicio/tipos-servicio.module';
 import { OrdenesModule } from './ordenes/ordenes.module';
 import { RecordatoriosModule } from './recordatorios/recordatorios.module';
+import { PendientesModule } from './pendientes/pendientes.module';
 import { EstadisticasModule } from './estadisticas/estadisticas.module';
 import { ReportesModule } from './reportes/reportes.module';
 import { ImportacionesModule } from './importaciones/importaciones.module';
@@ -35,6 +36,7 @@ import { OcultarCostosInterceptor } from './common/ocultar-costos.interceptor';
     TiposServicioModule,
     OrdenesModule,
     RecordatoriosModule,
+    PendientesModule,
     EstadisticasModule,
     ReportesModule,
     ImportacionesModule,

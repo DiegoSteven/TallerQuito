@@ -12,3 +12,4 @@ export * from './bodega';
 export * from './cartera';
 export * from './firma';
 export * from './valores';
+export * from './pendientes';

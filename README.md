@@ -46,6 +46,7 @@ apps/
       tipos-servicio/ catálogo con intervalos (km / meses)
       ordenes/        órdenes: recepción, ítems, hitos, entrega y PDF para firmar (orden-pdf.ts)
       recordatorios/  "le toca" / "pronto" por km estimado o fecha
+      pendientes/     trabajos pendientes por vehículo y consulta pública por placa (landing)
       estadisticas/   órdenes por mes, servicios y marcas
       reportes/       PDF del historial
       importaciones/  plantilla Excel (+ importación, semana 5)

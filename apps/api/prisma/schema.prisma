@@ -45,6 +45,7 @@ model Usuario {
   firmasTomadas       FirmaOrden[]           @relation("FirmaTomadaPor")
   firmasAnuladas      FirmaOrden[]           @relation("FirmaAnuladaPor")
   fotosSubidas        FotoOrden[]
+  pendientesHechos    TrabajoPendiente[]
 
   @@map("usuarios")
 }
@@ -156,11 +157,31 @@ model OrdenTrabajo {
   movimientos MovimientoInventario[]
   firmas      FirmaOrden[]
   fotos       FotoOrden[]
+  pendientes  TrabajoPendiente[]
 
   @@index([vehiculoId, fecha])
   @@index([clienteId])
   @@index([fecha])
   @@map("ordenes_trabajo")
+}
+
+/// Trabajo que el vehículo necesita y no se hizo en esta orden ("cambiar llantas"). Sirve para avisarle al cliente.
+/// El cliente lo ve en la web al consultar su placa.
+model TrabajoPendiente {
+  id          Int       @id @default(autoincrement())
+  ordenId     Int
+  descripcion String
+  creadoEn    DateTime  @default(now())
+  /// null = sigue pendiente
+  hechoEn     DateTime?
+  hechoPorId  Int?
+
+  orden    OrdenTrabajo @relation(fields: [ordenId], references: [id], onDelete: Cascade)
+  hechoPor Usuario?     @relation(fields: [hechoPorId], references: [id])
+
+  @@index([ordenId])
+  @@index([hechoEn])
+  @@map("trabajos_pendientes")
 }
 
 /// Firma del cliente en pantalla, al dejar el vehículo. Mientras esté vigente, la recepción no se puede cambiar.

@@ -84,6 +84,12 @@ export function OrdenDetalle() {
     onError: (e: Error) => alert(e.message),
   });
 
+  const marcar = useMutation({
+    mutationFn: (p: { id: number; hecho: boolean }) => api(`/pendientes/${p.id}`, { method: 'PATCH', body: JSON.stringify({ hecho: p.hecho }) }),
+    onSuccess: () => qc.invalidateQueries(),
+    onError: (e: Error) => alert(e.message),
+  });
+
   const entregar = useMutation({
     mutationFn: () => api<Orden>(`/ordenes/${id}/entregar`, { method: 'POST', body: JSON.stringify({ conIva }) }),
     onSuccess: () => {
@@ -357,6 +363,29 @@ export function OrdenDetalle() {
           <TablaItems items={manoObra} vacio="Aún sin trabajos registrados." hecho={{ fecha: new Date(o.fecha), km: o.kilometraje }} />
         </Bloque>
       </div>
+
+      {o.pendientes.length > 0 && (
+        <Bloque titulo="Trabajos pendientes">
+          <ul className="divide-y divide-slate-100">
+            {o.pendientes.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+                <span className={`min-w-0 flex-1 break-words ${p.hechoEn ? 'text-slate-400 line-through' : 'font-semibold text-tinta'}`}>{p.descripcion}</span>
+                {p.hechoEn && (
+                  <span className="text-xs text-slate-500">
+                    Hecho {fechaHora(p.hechoEn)}
+                    {p.hechoPor ? ` · ${p.hechoPor.nombre}` : ''}
+                  </span>
+                )}
+                {usuario?.rol !== 'MECANICO' && o.estado !== 'ANULADA' && (
+                  <button type="button" className="btn btn-borde btn-sm" disabled={marcar.isPending} onClick={() => marcar.mutate({ id: p.id, hecho: !p.hechoEn })}>
+                    {p.hechoEn ? 'Deshacer' : 'Ya se hizo'}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Bloque>
+      )}
 
       <section className="card flex flex-wrap items-center gap-4 p-4 md:p-5">
         <div className="min-w-0 flex-1">

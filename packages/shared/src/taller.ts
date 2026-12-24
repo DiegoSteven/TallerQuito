@@ -9,6 +9,7 @@ export const TALLER = {
   /** Formato internacional para enlaces wa.me */
   whatsapp: '593995396039',
   email: 'tecnicentrols79@gmail.com',
+  web: 'https://tecnicentrosanchez.com',
 } as const;
 
 /**

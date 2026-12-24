@@ -55,6 +55,8 @@ export interface Orden {
   estado: EstadoOrden;
   motivo: string | null;
   observaciones: string | null;
+  /** Lo que el vehículo necesita y no se hizo en esta orden (hechoEn null = sigue pendiente). */
+  pendientes: { id: number; descripcion: string; hechoEn: string | null; hechoPor: { nombre: string } | null }[];
   descuento: string;
   /** null = todavía no se pregunta, "0" = sin IVA. */
   ivaPorcentaje: string | null;

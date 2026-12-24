@@ -26,7 +26,7 @@ import { logoParaPdf } from '../landing/logo';
 import { BodegaService } from '../bodega/bodega.service';
 import { FotosOrdenController, FotosOrdenService } from './fotos-orden';
 import { generarPdfOrden } from './orden-pdf';
-import { ActualizarOrdenDto, CrearOrdenDto, EntregarOrdenDto, FirmarOrdenDto, ItemOrdenDto, ListarOrdenesDto } from './ordenes.dto';
+import { ActualizarOrdenDto, CrearOrdenDto, EntregarOrdenDto, FirmarOrdenDto, ItemOrdenDto, ListarOrdenesDto, PendienteOrdenDto } from './ordenes.dto';
 
 const INCLUIR_DETALLE = {
   vehiculo: { include: { cliente: true } },
@@ -45,6 +45,7 @@ const INCLUIR_DETALLE = {
     orderBy: { id: 'desc' },
     take: 1,
   },
+  pendientes: { select: { id: true, descripcion: true, hechoEn: true, hechoPor: { select: { nombre: true } } }, orderBy: { id: 'asc' } },
   fotos: { select: { id: true, creadoEn: true, subidaPorId: true, subidaPor: { select: { nombre: true } } }, orderBy: { id: 'asc' } },
 } satisfies Prisma.OrdenTrabajoInclude;
 
@@ -193,6 +194,7 @@ export class OrdenesService {
           carroceria: dto.carroceria,
           danios: dto.danios as unknown as Prisma.InputJsonValue,
           items: { create: itemsConCosto },
+          pendientes: { create: dto.pendientes?.map((p) => ({ descripcion: p.descripcion.trim() })) },
         },
       });
       await this.bodega.aplicarOrden(tx, orden, [], items, usuario.id);
@@ -234,6 +236,7 @@ export class OrdenesService {
       }
       const itemsConCosto = dto.items ? await this.bodega.prepararItemsOrden(tx, dto.items, actual.items) : undefined;
       if (dto.items) await tx.ordenItem.deleteMany({ where: { ordenId: id } });
+      if (dto.pendientes) await this.guardarPendientes(tx, id, vigente.pendientes, dto.pendientes);
       const orden = await tx.ordenTrabajo.update({
         where: { id },
         data: {
@@ -259,6 +262,23 @@ export class OrdenesService {
       if (dto.kilometraje !== undefined) await this.actualizarKmVehiculo(tx, actual.vehiculoId);
       return tx.ordenTrabajo.findUniqueOrThrow({ where: { id }, include: INCLUIR_DETALLE });
     });
+  }
+
+  /** Deja los pendientes de la orden como en la lista. Los que ya se marcaron hechos no se tocan: son historial. */
+  private async guardarPendientes(tx: Prisma.TransactionClient, ordenId: number, actuales: OrdenDetalle['pendientes'], lista: PendienteOrdenDto[]) {
+    const porId = new Map(actuales.map((p) => [p.id, p]));
+    const siguen = new Set(lista.map((p) => p.id));
+    await tx.trabajoPendiente.deleteMany({
+      where: { ordenId, hechoEn: null, id: { in: actuales.filter((p) => !siguen.has(p.id)).map((p) => p.id) } },
+    });
+    for (const { id, descripcion } of lista) {
+      const texto = descripcion.trim();
+      const actual = id === undefined ? undefined : porId.get(id);
+      if (!actual) await tx.trabajoPendiente.create({ data: { ordenId, descripcion: texto } });
+      else if (!actual.hechoEn && actual.descripcion !== texto) {
+        await tx.trabajoPendiente.updateMany({ where: { id: actual.id, hechoEn: null }, data: { descripcion: texto } });
+      }
+    }
   }
 
   /** Reserva la orden hasta terminar la transacción, para que nadie la edite mientras se firma (ni al revés). */

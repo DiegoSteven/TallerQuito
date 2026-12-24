@@ -61,6 +61,7 @@ export class VehiculosService {
             items: { include: { tipoServicio: true } },
             mecanico: { select: { id: true, nombre: true } },
             cliente: { select: { id: true, nombre: true } },
+            pendientes: { select: { id: true, descripcion: true, hechoEn: true }, orderBy: { id: 'asc' } },
           },
         },
       },

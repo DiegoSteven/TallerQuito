@@ -215,9 +215,9 @@ const jsonLd = {
       <div class="container">
         <div class="tracker-card">
           <div class="tracker-info">
-            <span class="tracker-badge">HISTORIAL VEHICULAR DIGITAL</span>
-            <h3>¿Su vehículo está en mantenimiento en nuestro taller?</h3>
-            <p>Consulte el avance, diagnóstico y repuestos asignados en tiempo real.</p>
+            <span class="tracker-badge">CONSULTE SU VEHÍCULO</span>
+            <h3>¿Qué le falta a su vehículo?</h3>
+            <p>Escriba su placa y vea los trabajos pendientes y los mantenimientos que le tocan.</p>
           </div>
           <form class="tracker-form" id="form-placa" onsubmit="event.preventDefault(); window.consultarPlaca();">
             <div class="input-placa-wrap">
@@ -226,19 +226,22 @@ const jsonLd = {
                 type="text"
                 id="input-placa"
                 placeholder="PBA-1234"
+                aria-label="Placa del vehículo"
+                autocomplete="off"
                 maxlength="8"
                 class="input-placa"
                 required
               />
             </div>
             <button type="submit" class="btn btn-dark inline-flex-center">
-              Consultar Avance
+              Consultar
               <svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
             </button>
           </form>
+          <div class="tracker-resultado" id="resultado-placa" aria-live="polite" hidden></div>
         </div>
       </div>
     </section>
@@ -439,7 +442,7 @@ const jsonLd = {
     </nav>
 
     <!-- SCRIPT DEL CARRUSEL Y CONSULTA DE PLACA -->
-    <script is:inline define:vars={{ API }}>
+    <script is:inline define:vars={{ API, WHATSAPP: taller.whatsapp }}>
       // Modo claro / oscuro (se recuerda en este navegador)
       (function () {
         const btn = document.getElementById('tema-btn');
@@ -536,14 +539,80 @@ const jsonLd = {
         } catch(e) {}
       })();
 
-      // Buscador de Placa
-      window.consultarPlaca = function () {
+      // Consulta por placa: trabajos pendientes y mantenimientos que le tocan, con acceso a WhatsApp.
+      (function () {
         const input = document.getElementById('input-placa');
-        if (!input || !input.value.trim()) return;
-        const placa = input.value.trim().toUpperCase();
-        const msg = encodeURIComponent(`Hola Mecánica Sánchez, deseo consultar el estado e historial de mantenimiento de mi vehículo con placa: ${placa}`);
-        window.open(`https://wa.me/593995396039?text=${msg}`, '_blank');
-      };
+        const caja = document.getElementById('resultado-placa');
+        const boton = document.querySelector('#form-placa button');
+        if (!input || !caja || !boton) return;
+
+        // Los textos los escribe el taller: siempre como texto, nunca como HTML.
+        function crear(tag, texto, clase) {
+          const e = document.createElement(tag);
+          if (texto) e.textContent = texto;
+          if (clase) e.className = clase;
+          return e;
+        }
+        function lista(titulo, renglones) {
+          if (!renglones.length) return;
+          caja.append(crear('h4', titulo));
+          const ul = crear('ul');
+          renglones.forEach(function (r) {
+            const li = crear('li', r.texto);
+            if (r.nota) li.append(crear('span', r.nota, 'tracker-nota'));
+            ul.append(li);
+          });
+          caja.append(ul);
+        }
+        function whatsapp(texto, mensaje) {
+          const a = crear('a', texto, 'btn btn-wa');
+          a.href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(mensaje);
+          a.target = '_blank';
+          a.rel = 'noreferrer';
+          caja.append(a);
+        }
+
+        window.consultarPlaca = async function () {
+          const escrita = input.value.trim().toUpperCase();
+          if (!escrita || boton.disabled) return;
+          boton.disabled = true;
+          caja.hidden = false;
+          caja.replaceChildren(crear('p', 'Consultando…'));
+          try {
+            const res = await fetch(API + '/api/consulta/' + encodeURIComponent(escrita), { signal: AbortSignal.timeout(10000) });
+            const d = await res.json().catch(function () { return {}; });
+            caja.replaceChildren();
+            if (res.status === 400) return caja.append(crear('p', d.message || 'Revise la placa.'));
+            if (res.status === 429) return caja.append(crear('p', 'Hizo muchas consultas seguidas. Espere un minuto e intente de nuevo.'));
+            if (!res.ok) throw new Error();
+
+            if (!d.pendientes.length && !d.mantenimientos.length) {
+              caja.append(crear('p', 'No tenemos trabajos pendientes ni mantenimientos por avisar para la placa ' + d.placa + '. Revise que esté bien escrita o escríbanos.'));
+              return whatsapp('Escribir por WhatsApp', 'Hola Mecánica Sánchez, quisiera consultar sobre mi vehículo con placa ' + d.placa + '.');
+            }
+            caja.append(crear('p', [d.vehiculo, d.placa].filter(Boolean).join(' · '), 'tracker-vehiculo'));
+            lista('Trabajos pendientes', d.pendientes.map(function (p) { return { texto: p }; }));
+            lista('Mantenimientos', d.mantenimientos.map(function (m) {
+              const fecha = m.fecha && new Date(m.fecha).toLocaleDateString('es-EC', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+              return { texto: m.servicio, nota: m.estado === 'LE_TOCA' ? 'Ya le toca' : 'Pronto' + (fecha ? ' · ' + fecha : '') };
+            }));
+            const trabajos = d.pendientes.concat(d.mantenimientos.map(function (m) { return m.servicio; }));
+            whatsapp('Agendar por WhatsApp', 'Hola Mecánica Sánchez, quisiera agendar un turno para mi vehículo con placa ' + d.placa + ':\n' + trabajos.map(function (t) { return '• ' + t; }).join('\n'));
+          } catch (e) {
+            caja.replaceChildren(crear('p', 'No pudimos hacer la consulta en este momento. Escríbanos y le ayudamos.'));
+            whatsapp('Escribir por WhatsApp', 'Hola Mecánica Sánchez, quisiera consultar los trabajos pendientes de mi vehículo con placa ' + escrita + '.');
+          } finally {
+            boton.disabled = false;
+          }
+        };
+
+        // Enlace que envía el taller por WhatsApp: /?placa=PBA-1234#consulta-placa
+        const deEnlace = new URLSearchParams(location.search).get('placa');
+        if (deEnlace) {
+          input.value = deEnlace.slice(0, 8);
+          window.consultarPlaca();
+        }
+      })();
     </script>
   </body>
 </html>
@@ -925,6 +994,7 @@ const jsonLd = {
     margin-top: -36px;
     position: relative;
     z-index: 30;
+    scroll-margin-top: 100px; /* que el encabezado fijo no tape la tarjeta al llegar por enlace */
   }
   .tracker-card {
     background: var(--superficie);
@@ -961,6 +1031,19 @@ const jsonLd = {
     align-items: center;
     flex-wrap: wrap;
   }
+  .tracker-resultado {
+    flex-basis: 100%;
+    border-top: 1px solid var(--gray-border);
+    padding-top: 18px;
+    color: var(--texto);
+    font-size: 15px;
+  }
+  .tracker-vehiculo { font-family: var(--font-heading); font-size: 18px; font-weight: 800; color: var(--titulo); }
+  .tracker-resultado h4 { margin-top: 12px; font-family: var(--font-heading); font-size: 14px; font-weight: 800; color: var(--titulo); }
+  .tracker-resultado ul { padding-left: 20px; }
+  .tracker-resultado li { margin: 4px 0; overflow-wrap: anywhere; }
+  .tracker-nota { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--gray-text); }
+  .tracker-resultado .btn { margin-top: 16px; }
   .input-placa-wrap {
     display: flex;
     align-items: center;
