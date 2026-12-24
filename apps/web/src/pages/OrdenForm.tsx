@@ -435,15 +435,18 @@ export function OrdenForm() {
    * Repuestos / mano de obra. En celular cada ítem es una tarjeta con los campos apilados (cómodo para el dedo);
    * desde tablet en adelante, las mismas piezas se acomodan en columnas como una tabla.
    */
-  const COLUMNAS = 'md:grid-cols-[minmax(0,1fr)_12rem_4.5rem_6.5rem_5.5rem_2.5rem]';
+  const COLUMNAS: Record<TipoItem, string> = {
+    REPUESTO: 'md:grid-cols-[minmax(0,1fr)_4.5rem_6.5rem_5.5rem_2.5rem]',
+    MANO_OBRA: 'md:grid-cols-[minmax(0,1fr)_12rem_4.5rem_6.5rem_5.5rem_2.5rem]',
+  };
   const etiquetaMovil = 'mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500 md:hidden';
 
   const tablaFilas = (tipo: TipoItem, lista: FilaItem[]) => (
     <div>
       {lista.length > 0 && (
-        <div className={`hidden gap-2 border-b border-slate-200 px-1 pb-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-500 md:grid ${COLUMNAS}`}>
+        <div className={`hidden gap-2 border-b border-slate-200 px-1 pb-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-500 md:grid ${COLUMNAS[tipo]}`}>
           <span>{tipo === 'REPUESTO' ? 'Repuesto' : 'Trabajo'}</span>
-          <span>Servicio del catálogo</span>
+          {tipo === 'MANO_OBRA' && <span>Recordar próximo cambio</span>}
           <span>Cant.</span>
           <span>P. unit.</span>
           <span className="text-right">Valor</span>
@@ -453,7 +456,7 @@ export function OrdenForm() {
       <div className="space-y-3 md:space-y-0">
         {lista.map((f, n) => (
           <div key={f.clave} className="rounded-xl border border-slate-200 p-3 md:rounded-none md:border-0 md:border-b md:border-slate-100 md:px-1 md:py-2">
-            <div className={`grid grid-cols-2 items-center gap-2 ${COLUMNAS}`}>
+            <div className={`grid grid-cols-2 items-center gap-2 ${COLUMNAS[tipo]}`}>
               <label className="col-span-2 md:col-span-1">
                 <span className={etiquetaMovil}>
                   {tipo === 'REPUESTO' ? 'Repuesto' : 'Trabajo'} {n + 1}
@@ -465,31 +468,34 @@ export function OrdenForm() {
                   onChange={(e) => cambiarFila(f.clave, { descripcion: e.target.value })}
                 />
               </label>
-              <label className="col-span-2 md:col-span-1">
-                <span className={etiquetaMovil}>Servicio del catálogo (para recordatorios)</span>
-                <select
-                  className={INPUT}
-                  value={f.tipoServicioId}
-                  title="Sirve para el historial y los recordatorios"
-                  onChange={(e) => {
-                    const servicio = catalogo.data?.find((c) => String(c.id) === e.target.value);
-                    cambiarFila(f.clave, {
-                      tipoServicioId: e.target.value,
-                      ...(!f.descripcion && servicio ? { descripcion: servicio.nombre } : {}),
-                      // Se proponen los intervalos del catálogo; el mecánico los ajusta según lo que puso.
-                      intervaloKm: servicio?.intervaloKm ? String(servicio.intervaloKm) : '',
-                      intervaloMeses: servicio?.intervaloMeses ? String(servicio.intervaloMeses) : '',
-                    });
-                  }}
-                >
-                  <option value="">—</option>
-                  {catalogo.data?.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombre}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {/* El recordatorio sale del trabajo hecho, no del repuesto. */}
+              {tipo === 'MANO_OBRA' && (
+                <label className="col-span-2 md:col-span-1">
+                  <span className={etiquetaMovil}>Recordar próximo cambio</span>
+                  <select
+                    className={INPUT}
+                    value={f.tipoServicioId}
+                    title="Elija el servicio para que el sistema avise cuándo le toca otra vez"
+                    onChange={(e) => {
+                      const servicio = catalogo.data?.find((c) => String(c.id) === e.target.value);
+                      cambiarFila(f.clave, {
+                        tipoServicioId: e.target.value,
+                        ...(!f.descripcion && servicio ? { descripcion: servicio.nombre } : {}),
+                        // Se proponen los intervalos del catálogo; el mecánico los ajusta según lo que puso.
+                        intervaloKm: servicio?.intervaloKm ? String(servicio.intervaloKm) : '',
+                        intervaloMeses: servicio?.intervaloMeses ? String(servicio.intervaloMeses) : '',
+                      });
+                    }}
+                  >
+                    <option value="">No recordar</option>
+                    {catalogo.data?.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
                 <span className={etiquetaMovil}>Cantidad</span>
                 <input className={INPUT} inputMode="decimal" value={f.cantidad} onChange={(e) => cambiarFila(f.clave, { cantidad: e.target.value })} />
